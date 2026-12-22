@@ -1,21 +1,54 @@
 # XR Asset Studio
 
-从 ObjectionXR《盒中世界》抽出的独立 Studio：XR 素材管理、3D 渲染验证与 Agent 协作中心。
+XR asset management, 3D render verification, and agent collaboration — in one local web studio.
 
-## 启动
+Extracted from *Pocket Worlds* (《盒中世界》), a PICO Spatial contest entry, where it was the workbench for managing GLB habitats, checking how they render, and handing precise visual fix-up tasks to coding agents.
+
+## What it does
+
+- **Asset catalog** — browse and organize GLB models and scene assets, with metadata kept in `preview/studio-meta.json` / `preview/catalog.json`.
+- **3D inspection** — inspect models in the browser (Three.js), pick exact node names and local coordinates on a model's surface (Shift+click).
+- **Viewport snapshots** — capture the current 3D view to `screenshots/_tmp/` as evidence for a fix-up task.
+- **Agent collaboration queue** — compose a task from a picked node + snapshot + scene template, drop it into `preview/agent-inbox.json`, and copy a ready-to-paste brief for any coding-agent session.
+- **LookDev prototypes** — a set of standalone HTML prototypes for spatial look development (particles, NPR shading, gaze effects, Full Space concepts) under `preview/`.
+
+## Quick start
+
+Full read/write mode (live asset scan, snapshots, agent inbox):
 
 ```bash
-python3 tools/asset_studio_server.py --port 18080
+python3 tools/asset_studio_server.py --port 8080
 ```
 
-访问 http://127.0.0.1:18080/preview/ 。仅 Python 3 标准库，绑定 127.0.0.1，写入受沙箱白名单限制。
+Then open <http://127.0.0.1:8080/preview/>.
 
+- Python 3 standard library only — nothing to install.
+- Binds to `127.0.0.1` only. Writes are confined by a `realpath` whitelist sandbox (`preview/studio-meta.json`, `preview/agent-inbox.json`, `preview/catalog.json`, `screenshots/_tmp/studio-*.png`, GLB uploads under `app/src/main/assets/models/`).
+- Do not expose the write mode to a network without an authentication layer in front of it.
 
-## 结构
+Read-only static fallback (browse, inspect, assemble prompts):
 
-- `preview/` Web Studio 前端、场景数据与示例资产
-- `tools/` 本地服务、资产生成与导出工具
-- `app/src/main/assets/models/` Studio 引用的 GLB 模型（原 ObjectionXR 路径保留，catalog 引用不断）
-- `screenshots/_tmp/` 视口快照落点
+```bash
+python3 -m http.server 8080
+```
 
-来源：Igloo302/ObjectionXR main，2026-12-22 抽出。原仓库 screenshots/（80M）未带入。
+Then open <http://localhost:8080/preview/>. Refresh the static index after adding models:
+
+```bash
+python3 tools/asset_studio_server.py --export-catalog
+```
+
+## Structure
+
+- `preview/` — web studio frontend, scene data, sample assets, LookDev prototypes
+- `tools/` — local server, asset generation and export tools
+- `app/src/main/assets/models/` — GLB models the studio references (original Pocket Worlds path kept so catalog references stay intact)
+- `screenshots/_tmp/` — viewport snapshot output
+
+## Origin
+
+Extracted 2026-12-22 from the Pocket Worlds project. The original repo's ~80 MB screenshot archive was not carried over.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

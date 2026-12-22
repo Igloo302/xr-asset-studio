@@ -1,4 +1,4 @@
-# ObjectionXR Studio · XR 素材管理、渲染验证与 Agent 协作中心
+# XR Asset Studio · XR 素材管理、渲染验证与 Agent 协作中心
 
 统一工作台入口：**[`preview/index.html`](./index.html)**（兼容保留独立检视器 [`preview/model-viewer.html`](./model-viewer.html)）。
 
