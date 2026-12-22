@@ -60,20 +60,20 @@ Extracted 2026-12-22 from the Pocket Worlds project. The original repo's ~80 MB 
 The studio can push a changed asset bundle into a running debug build in
 seconds — no rebuild, no reinstall:
 
-1.  validates the bundle manifest, then pushes
-   only changed files (SHA256 incremental skip) plus  into the
-   app's  external files directory over adb.
+1. `POST /api/emulator/hot-push` validates the bundle manifest, then pushes
+   only changed files (SHA256 incremental skip) plus `manifest.json` into the
+   app's `live_preview/<bundleId>/` external files directory over adb.
 2. It broadcasts a debug reload intent; the app re-resolves the bundle from
-    (falling back to packaged assets), unmounts and remounts
-   the scene, and logs  / .
+   `live_preview/` (falling back to packaged assets), unmounts and remounts
+   the scene, and logs `LIVE_RELOAD_OK` / `LIVE_RELOAD_ERR`.
 3. The studio waits for that acknowledgement (4s cap) and can auto-capture a
    spatial screenshot for side-by-side comparison with the web viewport.
 
-The receiver is debug-only (gated on , dynamically
+The receiver is debug-only (gated on `FLAG_DEBUGGABLE`, dynamically
 registered, zero manifest changes; release builds never see it). The Kotlin
 reference implementation lives in
-[](client-reference/README.md); the server side is
-.
+[`client-reference/`](client-reference/README.md); the server side is
+`tools/emulator_bridge.py`.
 
 ## License
 
