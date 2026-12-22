@@ -55,6 +55,26 @@ python3 tools/asset_studio_server.py --export-catalog
 
 Extracted 2026-12-22 from the Pocket Worlds project. The original repo's ~80 MB screenshot archive was not carried over.
 
+## Hot-push to the headset / emulator
+
+The studio can push a changed asset bundle into a running debug build in
+seconds — no rebuild, no reinstall:
+
+1.  validates the bundle manifest, then pushes
+   only changed files (SHA256 incremental skip) plus  into the
+   app's  external files directory over adb.
+2. It broadcasts a debug reload intent; the app re-resolves the bundle from
+    (falling back to packaged assets), unmounts and remounts
+   the scene, and logs  / .
+3. The studio waits for that acknowledgement (4s cap) and can auto-capture a
+   spatial screenshot for side-by-side comparison with the web viewport.
+
+The receiver is debug-only (gated on , dynamically
+registered, zero manifest changes; release builds never see it). The Kotlin
+reference implementation lives in
+[](client-reference/README.md); the server side is
+.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
