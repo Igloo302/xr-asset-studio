@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ObjectionXR Studio · XR 素材管理与 Agent 协作工作台</title>
+  <link rel="stylesheet" href="./studio/studio.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="brand-title">ObjectionXR Studio</div>
+          <div id="branch-label" class="brand-sub">加载工作区...</div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <input id="search-input" class="search-input" type="search" placeholder="搜索 .glb 模型、摆件包、脚本、原型或截图..." />
+        <div class="mode-switch">
+          <button class="mode-btn active" data-center-mode="gallery">资产画廊</button>
+          <button class="mode-btn" data-center-mode="viewer">3D 检视台</button>
+          <button class="mode-btn" data-center-mode="compare">3D ↔ PICO 对比</button>
+          <button class="mode-btn" data-center-mode="scene">环境搭建</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="toast-msg" class="pill pill-info" style="display:none;"></span>
+        <button id="hot-toast" class="hot-toast">⟳ 检测到仓库变动 · 点击刷新</button>
+        <span id="emu-pill" class="pill pill-info" style="display:none;">PICO · 未检测</span>
+        <span id="conn-pill" class="pill pill-ro">检测中...</span>
+      </div>
+    </header>
+
+    <!-- Static Fallback Banner -->
+    <div id="ro-banner" class="banner-ro">
+      <span>
+        当前处于 <b>静态只读 Fallback 模式</b>（基于 <code>preview/catalog.json</code>），3D 检视 / XR 体检 / 代码复制正常可用；如需磁盘直写与实时扫描，请运行：
+        <code>python3 tools/asset_studio_server.py</code>
+      </span>
+    </div>
+
+    <!-- 3-Column Studio Workspace -->
+    <div class="workspace">
+      <!-- Left Rail -->
+      <aside class="left-rail">
+        <div id="rail-nav" style="display:flex;flex-direction:column;gap:4px;"></div>
+
+        <label class="rail-upload">
+          + 导入本地 .glb 临时检视
+          <input id="local-glb-input" type="file" accept=".glb,.gltf" />
+        </label>
+      </aside>
+
+      <!-- Center Pane -->
+      <main class="center-pane">
+        <div id="gallery-view" class="gallery-view"></div>
+
+        <div id="viewer-stage" class="viewer-stage">
+          <div class="viewer-toolbar">
+            <div class="viewer-group">
+              <button class="btn btn-sm active" data-preset="golden">黄金微缩</button>
+              <button class="btn btn-sm" data-preset="daylight">清透日光</button>
+              <button class="btn btn-sm" data-preset="unlit">Unlit 原色</button>
+              <button class="btn btn-sm" data-preset="wireframe">线框</button>
+              <button class="btn btn-sm" data-preset="normals">法线</button>
+              <button class="btn btn-sm" data-preset="clay">中性灰 Clay</button>
+              <button class="btn btn-sm" data-preset="gaze-bloom">凝视琉璃晕染</button>
+            </div>
+
+            <div class="viewer-group">
+              <select id="cage-select" class="select" style="width:auto;padding:4px 8px;font-size:11px;">
+                <option value="portal">物理笼: Portal 0.36m / 0.42m</option>
+                <option value="standalone">物理笼: Standalone 0.40m (720dp)</option>
+                <option value="both">物理笼: 双笼叠加</option>
+                <option value="none">隐藏物理笼</option>
+              </select>
+              <select id="scale-mode-select" class="select" style="width:auto;padding:4px 8px;font-size:11px;">
+                <option value="normalized">尺度: Portal 自动适配</option>
+                <option value="native">尺度: 1:1 原生米制</option>
+              </select>
+              <button id="btn-pick-mode" class="btn btn-sm">⌖ 3D 拾取</button>
+              <button id="btn-viewer-snap" class="btn btn-sm">📷 快照</button>
+              <button id="btn-viewer-set-thumb" class="btn btn-sm" title="将当前视角裁剪为 256×256 模型封面">🖼️ 设为缩略图</button>
+            </div>
+          </div>
+
+          <div class="viewer-canvas-wrap">
+            <div id="viewer-canvas-host" class="viewer-canvas-host">
+              <div class="node-tree-overlay">
+                <div class="panel-card-title" style="font-size:11.5px;">
+                  <span>Node 层级树</span>
+                  <button id="btn-isolate-node" class="btn btn-sm">孤立选中</button>
+                </div>
+                <input id="node-filter-input" class="input" style="padding:4px 8px;font-size:11px;" placeholder="过滤节点名..." />
+                <div id="node-tree-list" class="node-tree-list"></div>
+              </div>
+
+              <div id="gaze-overlay" class="gaze-overlay">
+                <div id="gaze-hint">悬停模型触发水彩晕染 · 移开 1.2s 退回琉璃</div>
+                <label style="display:flex;justify-content:space-between;cursor:pointer;">
+                  <span>锁定彩色 / 手动半径</span>
+                  <input id="gaze-lock-chk" type="checkbox" />
+                </label>
+                <input id="gaze-radius-slider" type="range" min="0" max="100" step="1" value="100" style="display:none;accent-color:#5eead4;" />
+              </div>
+
+              <div id="viewer-loading-badge" class="loading-badge">正在加载模型...</div>
+
+              <div class="viewer-hud-bottom">
+                <div id="viewer-pick-info" class="viewer-floating-box">
+                  Shift + 点击模型表面可拾取节点名与局部坐标
+                </div>
+              </div>
+            </div>
+
+            <div id="compare-pane" class="compare-pane">
+              <div class="panel-card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span>PICO 模拟器渲染参考图</span>
+                <button id="compare-emu-capture" class="btn btn-sm btn-primary" type="button">实拍刷新</button>
+              </div>
+              <select id="compare-shot-select" class="select"></select>
+              <img id="compare-shot-img" src="" alt="PICO Simulator Reference" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Multi-Asset Environment Builder & Dual-Camera Roaming Stage -->
+        <div id="scene-stage" class="viewer-stage">
+          <div class="viewer-toolbar">
+            <div class="viewer-group">
+              <div class="cam-mode-switch">
+                <button id="btn-cam-orbit" class="cam-mode-btn active" title="全局俯瞰轨道漫游 (快捷键 V)">🌐 全局视角</button>
+                <button id="btn-cam-fps" class="cam-mode-btn" title="第一人称漫游视角 (快捷键 V)">🚶 第一人称</button>
+              </div>
+              <span id="scene-orbit-tools" class="viewer-group">
+                <button class="btn btn-sm" data-gizmo="select" title="仅选中 (Q)">选择 Q</button>
+                <button class="btn btn-sm active btn-primary" data-gizmo="translate" title="移动 (W)">移动 W</button>
+                <button class="btn btn-sm" data-gizmo="rotate" title="旋转 (E)">旋转 E</button>
+                <button class="btn btn-sm" data-gizmo="scale" title="缩放 (R)">缩放 R</button>
+                <button id="btn-scene-snap" class="btn btn-sm" title="将选中对象落到下方表面或地面">⬇ 落地</button>
+                <button id="btn-scene-focus" class="btn btn-sm" title="聚焦选中对象 (F)">聚焦 F</button>
+              </span>
+              <span id="scene-fps-tools" class="viewer-group" style="display:none;">
+                <button class="btn btn-sm active btn-primary" data-fps-sub="walk" title="沿地面行走（固定眼高）">行走 Walk</button>
+                <button class="btn btn-sm" data-fps-sub="fly" title="自由飞行（Space/E 升，C/Q 降）">飞行 Fly</button>
+                <button class="btn btn-sm" data-eye-preset="0.45" title="微缩桌面视角">0.45m 微缩</button>
+                <button class="btn btn-sm" data-eye-preset="1.20" title="坐姿/儿童视角">1.2m</button>
+                <button class="btn btn-sm active btn-primary" data-eye-preset="1.65" title="成人站立眼高">1.65m 站立</button>
+                <button id="btn-fps-lock" class="btn btn-sm">🎯 锁定鼠标</button>
+              </span>
+            </div>
+
+            <div class="viewer-group">
+              <button id="btn-scene-reset-cam" class="btn btn-sm">⟲ 复位视角</button>
+              <button id="btn-scene-snap-img" class="btn btn-sm">📷 快照</button>
+              <button id="btn-scene-save" class="btn btn-sm btn-primary">💾 保存环境</button>
+            </div>
+          </div>
+
+          <div class="viewer-canvas-wrap">
+            <div id="scene-canvas-host" class="viewer-canvas-host">
+              <div id="scene-overlay-tree" class="node-tree-overlay">
+                <div class="panel-card-title" style="font-size:11.5px;">
+                  <div style="display:flex;gap:4px;">
+                    <button id="sc-ov-tab-items" class="btn btn-sm btn-primary">实例</button>
+                    <button id="sc-ov-tab-vps" class="btn btn-sm">视角</button>
+                  </div>
+                  <button id="sc-ov-collapse" class="btn btn-sm" title="折叠/展开">收起</button>
+                </div>
+                <div id="scene-overlay-body" class="node-tree-list"></div>
+              </div>
+
+              <div id="fps-overlay" class="gaze-overlay">
+                <div class="panel-card-title" style="font-size:11.5px;">
+                  <span>第一人称漫游参数</span>
+                  <span id="fps-lock-pill" class="pill pill-info">拖拽环视</span>
+                </div>
+                <div class="card-sub" style="color:#b8e5ee;">
+                  WASD / 方向键移动 · Shift 加速 · 拖拽或双击锁定鼠标环视 · V 切回全局
+                </div>
+                <div class="knob-row">
+                  <div class="knob-head"><span>人眼高度 (m)</span><span id="fps-eye-val" class="mono-line">1.65m</span></div>
+                  <input id="fps-eye-slider" type="range" min="0.20" max="3.00" step="0.05" value="1.65" />
+                </div>
+                <div class="knob-row">
+                  <div class="knob-head"><span>视野角 FOV (°)</span><span id="fps-fov-val" class="mono-line">72°</span></div>
+                  <input id="fps-fov-slider" type="range" min="40" max="100" step="1" value="72" />
+                </div>
+                <div class="knob-row">
+                  <div class="knob-head"><span>漫游速度 (m/s)</span><span id="fps-speed-val" class="mono-line">3.2</span></div>
+                  <input id="fps-speed-slider" type="range" min="0.5" max="10.0" step="0.5" value="3.2" />
+                </div>
+              </div>
+
+              <div id="fps-crosshair" class="fps-crosshair"></div>
+              <div id="scene-loading-badge" class="loading-badge">正在装载环境资产...</div>
+
+              <div class="viewer-hud-bottom">
+                <div id="scene-hud-info" class="viewer-floating-box">
+                  全局视角：左键旋转 · 右键平移 · 滚轮缩放 · 点击选中物体 · V 切换第一人称
+                </div>
+                <div id="scene-cam-telemetry" class="viewer-floating-box mono-line" style="font-size:11px;">
+                  ORBIT · [0.00, 0.00, 0.00]
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Drawer -->
+      <aside class="right-drawer">
+        <div class="drawer-tabs">
+          <button class="drawer-tab active" data-drawer-tab="inspect">体检</button>
+          <button class="drawer-tab" data-drawer-tab="xr">XR 装配</button>
+          <button class="drawer-tab" data-drawer-tab="scene">环境编排</button>
+          <button class="drawer-tab" data-drawer-tab="pico">PICO</button>
+          <button class="drawer-tab" data-drawer-tab="agent">Agent</button>
+        </div>
+        <div id="drawer-body" class="drawer-body"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Embedded WebGL Prototype Modal -->
+  <div id="stage-modal" class="modal">
+    <div class="modal-bar">
+      <span id="stage-title" style="font-size:13px;font-weight:600;">原型预览</span>
+      <div style="display:flex;gap:8px;">
+        <a id="stage-external" class="btn btn-sm" href="#" target="_blank" rel="noopener">新窗口打开 ↗</a>
+        <button id="stage-close" class="btn btn-sm">关闭 ✕</button>
+      </div>
+    </div>
+    <iframe id="stage-frame" class="modal-frame" src="about:blank"></iframe>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox-modal" class="modal">
+    <div class="modal-bar">
+      <span id="lightbox-title" style="font-size:13px;font-weight:600;">渲染验证截图</span>
+      <button id="lightbox-close" class="btn btn-sm">关闭 ✕</button>
+    </div>
+    <div class="lightbox-body">
+      <img id="lightbox-img" src="" alt="Preview" />
+    </div>
+  </div>
+
+  <!-- Organize & Collections Modals -->
+  <div id="organize-modal" class="studio-modal hidden"></div>
+  <div id="collections-modal" class="studio-modal hidden"></div>
+  <div id="batch-bar" class="batch-action-bar hidden"></div>
+
+  <script type="module" src="./studio/studio-app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glacier XR · 科幻空间摆件 A/B/C 三风格对比实验台</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #cfc8be;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #1a2430;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* 顶部居中：A/B/C 三风格同机位切换胶囊 */
+    .style-switcher {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(14, 24, 36, 0.86);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(150, 225, 245, 0.42);
+      box-shadow: 0 10px 30px rgba(8, 16, 28, 0.28);
+      z-index: 50;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .style-btn {
+      border: none;
+      background: transparent;
+      color: rgba(225, 240, 248, 0.76);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: nowrap;
+    }
+
+    .style-btn:hover {
+      color: #ffffff;
+    }
+
+    .style-btn.active {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0e1e2d;
+      font-weight: 600;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
+    }
+
+    /* 左上角极简状态徽标 */
+    .hud-top-left {
+      position: fixed;
+      top: 64px;
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 10;
+      max-width: 280px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 6px 20px rgba(20, 40, 60, 0.08);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #2bb8c9;
+      box-shadow: 0 0 8px rgba(43, 184, 201, 0.7);
+    }
+
+    .hint-pill {
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.66);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.48);
+      font-size: 11px;
+      color: #36495a;
+      line-height: 1.45;
+    }
+
+    /* 右上角轻量可折叠参数条 */
+    .param-bar {
+      position: fixed;
+      top: 64px;
+      right: 16px;
+      width: 238px;
+      padding: 11px 13px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.80);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      box-shadow: 0 10px 28px rgba(18, 40, 62, 0.12);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 11.5px;
+    }
+
+    .param-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      color: #1c2c3b;
+    }
+
+    .collapse-btn {
+      border: none;
+      background: rgba(28, 44, 59, 0.08);
+      border-radius: 7px;
+      padding: 2px 8px;
+      font-size: 10.5px;
+      color: #3f5568;
+      cursor: pointer;
+    }
+
+    .param-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .param-body.collapsed {
+      display: none;
+    }
+
+    .param-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #465a6d;
+      font-weight: 500;
+    }
+
+    .val-tag {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: #166a78;
+      background: rgba(45, 160, 170, 0.12);
+      padding: 1px 6px;
+      border-radius: 6px;
+    }
+
+    .toggle-chip {
+      border: 1px solid rgba(28, 44, 59, 0.14);
+      background: rgba(255, 255, 255, 0.6);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #485b6d;
+      cursor: pointer;
+    }
+
+    .toggle-chip.on {
+      background: #1a7d8c;
+      border-color: #1a7d8c;
+      color: #ffffff;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #1f8b9c;
+      cursor: pointer;
+      margin: 2px 0;
+    }
+
+    /* 底部极简时空控制台 + 空间相位展开按钮 */
+    .hud-bottom {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(18, 30, 44, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(145, 224, 240, 0.28);
+      box-shadow: 0 12px 32px rgba(8, 18, 30, 0.24);
+      color: #eaf5f9;
+      z-index: 12;
+    }
+
+    .year-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 10px;
+      border-right: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .year-label {
+      font-size: 11px;
+      color: rgba(220, 238, 246, 0.72);
+      cursor: pointer;
+    }
+
+    .year-label:hover {
+      color: #ffffff;
+    }
+
+    .year-current {
+      font-size: 12.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #7ee8f2;
+      min-width: 38px;
+      text-align: center;
+    }
+
+    .year-box input[type="range"] {
+      width: 110px;
+      accent-color: #7ee8f2;
+    }
+
+    .phase-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      background: rgba(255, 255, 255, 0.92);
+      color: #0f2233;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .phase-btn:hover {
+      transform: translateY(-1px);
+      background: #ffffff;
+    }
+
+    .phase-btn.expanded {
+      background: rgba(78, 212, 224, 0.22);
+      color: #9bf4fb;
+      border: 1px solid rgba(126, 232, 242, 0.4);
+    }
+
+    @media (max-width: 820px) {
+      .hud-top-left { display: none; }
+      .style-switcher { top: 10px; }
+      .style-btn { padding: 6px 10px; font-size: 11px; }
+      .param-bar { top: 56px; width: 205px; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- 顶部居中：A/B/C 三风格切换 -->
+  <div class="style-switcher">
+    <button class="style-btn active" data-style="A">A · 光学琉璃全息</button>
+    <button class="style-btn" data-style="B">B · 生物荧光液态极地</button>
+    <button class="style-btn" data-style="C">C · SDF 液态光雕</button>
+  </div>
+
+  <!-- 左上角极简状态 -->
+  <div class="hud-top-left">
+    <div class="status-pill">
+      <span class="status-dot"></span>
+      <span id="status-title">风格 A · 光学琉璃全息</span>
+    </div>
+    <div id="status-hint" class="hint-pill">
+      光刃扫过透视水下 90% 冰基 · 拖拽外围星盘光珠拨动 1920–2080 · 双击核心展开 60% 混合极地
+    </div>
+  </div>
+
+  <!-- 右上角轻量参数条 -->
+  <div class="param-bar">
+    <div class="param-header">
+      <span>XR 空间参数</span>
+      <button id="btn-collapse" class="collapse-btn">收起</button>
+    </div>
+    <div id="param-body" class="param-body">
+      <div>
+        <div class="param-row">
+          <span>空间光刃剖切</span>
+          <button id="btn-slicer-toggle" class="toggle-chip on">跟随指针</button>
+        </div>
+        <div class="param-row" style="margin-top: 4px;">
+          <span>切面深度</span>
+          <span id="slicer-val" class="val-tag">+0.02m</span>
+        </div>
+        <input id="slicer-slider" type="range" min="-0.14" max="0.14" step="0.005" value="0.02" />
+      </div>
+
+      <div>
+        <div class="param-row">
+          <span>空间相位沉浸度</span>
+          <span id="immersion-val" class="val-tag">0%</span>
+        </div>
+        <input id="immersion-slider" type="range" min="0" max="100" step="1" value="0" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部极简时间刻度 + 相位展开 -->
+  <div class="hud-bottom">
+    <div class="year-box">
+      <span class="year-label" data-year="1920">1920</span>
+      <input id="year-slider" type="range" min="1920" max="2080" step="1" value="2026" />
+      <span class="year-label" data-year="2080">2080</span>
+      <span id="year-val" class="year-current">2026</span>
+    </div>
+    <button id="btn-phase" class="phase-btn">
+      <span id="phase-icon">✦</span>
+      <span id="phase-label">展开空间相位</span>
+    </button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. 基础场景、相机与 60 FPS 渲染器
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#cfc8be');
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.01, 600);
+    const DESKTOP_CAM_POS = new THREE.Vector3(0.30, 0.22, 0.38);
+    const DESKTOP_CAM_TARGET = new THREE.Vector3(0.0, 0.01, 0.0);
+    camera.position.copy(DESKTOP_CAM_POS);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.target.copy(DESKTOP_CAM_TARGET);
+    controls.minDistance = 0.18;
+    controls.maxDistance = 0.90;
+    controls.maxPolarAngle = Math.PI * 0.65;
+
+    // 共享全局 Shader Uniforms（驱动三套风格的年份形变、光刃剖切、渐进沉浸）
+    const SHARED = {
+      uTime: { value: 0 },
+      uClimate: { value: (2026 - 1920) / 160 }, // 0.0 (1920) -> 0.6625 (2026) -> 1.0 (2080)
+      uSlicerZ: { value: 0.02 },
+      uSlicerActive: { value: 1.0 },
+      uImmersion: { value: 0.0 },
+      uCamPos: { value: new THREE.Vector3().copy(DESKTOP_CAM_POS) },
+      uStyleTheme: { value: 0.0 }, // 0=A, 1=B, 2=C (用于沉浸态色温联动)
+      uRipples: {
+        value: [
+          new THREE.Vector4(0, 0, -1, 0),
+          new THREE.Vector4(0, 0, -1, 0),
+          new THREE.Vector4(0, 0, -1, 0),
+          new THREE.Vector4(0, 0, -1, 0)
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 2. 模拟“真实书房”透视背景（Passthrough Backdrop）
+    // =========================================================================
+    const roomDimUniform = { value: 1.0 };
+
+    function buildPassthroughRoom() {
+      const room = new THREE.Group();
+      room.name = 'passthrough_room_group';
+
+      const roomDome = new THREE.Mesh(
+        new THREE.SphereGeometry(295, 36, 24),
+        new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: { uDim: roomDimUniform },
+          vertexShader: `
+            varying vec3 vDir;
+            void main() {
+              vDir = normalize(position);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vDir;
+            uniform float uDim;
+            void main() {
+              float y = vDir.y;
+              vec3 floorCol = vec3(0.65, 0.59, 0.52);
+              vec3 wallCol = vec3(0.83, 0.80, 0.75);
+              vec3 ceilingCol = vec3(0.90, 0.88, 0.84);
+              vec3 col = mix(floorCol, wallCol, smoothstep(-0.25, 0.08, y));
+              col = mix(col, ceilingCol, smoothstep(0.18, 0.75, y));
+
+              float windowGlow = max(0.0, dot(normalize(vec3(0.18, 0.15, 0.96)), vDir));
+              col = mix(col, vec3(0.98, 0.93, 0.84), pow(windowGlow, 4.0) * 0.52);
+
+              float lampGlow = max(0.0, dot(normalize(vec3(0.65, -0.05, 0.75)), vDir));
+              col += vec3(0.14, 0.10, 0.04) * pow(lampGlow, 10.0);
+
+              col *= uDim;
+              gl_FragColor = vec4(col, 1.0);
+              #include <colorspace_fragment>
+            }
+          `
+        })
+      );
+      roomDome.renderOrder = -10;
+      room.add(roomDome);
+
+      // +Z 身后百叶窗与木桌台灯剪影
+      const win = new THREE.Group();
+      win.position.set(1.2, 2.2, 8.2);
+      win.rotation.y = -0.18;
+      const pane = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.4, 3.8),
+        new THREE.MeshBasicMaterial({ color: '#f8eed9', transparent: true, opacity: 0.68, depthWrite: false })
+      );
+      pane.renderOrder = -9;
+      win.add(pane);
+      for (let i = -7; i <= 7; i++) {
+        const slat = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.3, 0.045),
+          new THREE.MeshBasicMaterial({ color: '#b8aea2', transparent: true, opacity: 0.45, depthWrite: false })
+        );
+        slat.position.set(0, i * 0.22, -0.02);
+        slat.renderOrder = -8;
+        win.add(slat);
+      }
+      room.add(win);
+
+      const desk = new THREE.Group();
+      desk.position.set(3.2, 0.0, 6.4);
+      desk.rotation.y = -0.55;
+      const woodMat = new THREE.MeshBasicMaterial({ color: '#9c8b7a', transparent: true, opacity: 0.50, depthWrite: false });
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 1.1), woodMat);
+      top.position.set(0, 0.72, 0);
+      top.renderOrder = -9;
+      desk.add(top);
+      const lamp = new THREE.Mesh(
+        new THREE.ConeGeometry(0.22, 0.20, 14),
+        new THREE.MeshBasicMaterial({ color: '#fdf1d2', transparent: true, opacity: 0.75, depthWrite: false })
+      );
+      lamp.position.set(-0.7, 1.22, 0.1);
+      lamp.renderOrder = -8;
+      desk.add(lamp);
+      room.add(desk);
+
+      return room;
+    }
+    const passthroughRoom = buildPassthroughRoom();
+    scene.add(passthroughRoom);
+
+    // =========================================================================
+    // 3. 工具：高精度圆角立方体几何体生成器（用于风格 A 光学琉璃切片 & 风格 C 外壳）
+    // =========================================================================
+    function createRoundedBoxGeometry(w, h, d, radius, segs = 10) {
+      const geo = new THREE.BoxGeometry(w, h, d, segs, segs, segs);
+      const pos = geo.attributes.position;
+      const hw = w * 0.5 - radius;
+      const hh = h * 0.5 - radius;
+      const hd = d * 0.5 - radius;
+      const v = new THREE.Vector3();
+      const clamped = new THREE.Vector3();
+      const dir = new THREE.Vector3();
+
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        clamped.set(
+          THREE.MathUtils.clamp(v.x, -hw, hw),
+          THREE.MathUtils.clamp(v.y, -hh, hh),
+          THREE.MathUtils.clamp(v.z, -hd, hd)
+        );
+        dir.subVectors(v, clamped);
+        if (dir.lengthSq() > 1e-8) {
+          dir.normalize().multiplyScalar(radius);
+          v.copy(clamped).add(dir);
+          pos.setXYZ(i, v.x, v.y, v.z);
+        }
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // 公共 GLSL 2D/3D FBM 噪声（供风格 A 与风格 B 96×96 高细分曲面实时形变）
+    const GLSL_FBM = `
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+        for (int i = 0; i < 4; i++) {
+          v += a * noise2(p);
+          p = rot * p * 2.05;
+          a *= 0.5;
+        }
+        return v;
+      }
+      float glacierHeight(vec2 xz, float climate) {
+        // 1920 (climate=0): 高耸饱满; 2080 (climate=1): 消融萎缩
+        float amp = mix(0.138, 0.068, climate);
+        vec2 q = xz * 11.5;
+        float n = fbm(q + vec2(1.7, -2.3));
+        float ridge = 1.0 - abs(noise2(q * 1.45 + vec2(-0.8, 1.2)) * 2.0 - 1.0);
+        ridge = pow(ridge, 1.6);
+
+        // 后方主峰（-Z 偏左）+ 环形山脊，中央留出冰湖凹陷
+        float backBias = smoothstep(0.09, -0.10, xz.y);
+        float lakeBasin = smoothstep(0.015, 0.082, length(xz - vec2(0.0, 0.025)));
+        float edgeFalloff = 1.0 - smoothstep(0.085, 0.132, max(abs(xz.x), abs(xz.y)));
+
+        float h = (n * 0.55 + ridge * 0.45) * amp * (0.35 + backBias * 0.95) * lakeBasin * edgeFalloff;
+        // 确保底部融入水面以下
+        return h - 0.016 + mix(0.008, -0.012, climate);
+      }
+    `;
+
+    // =========================================================================
+    // 4. 桌面摆件总容器（含 A/B/C 三风格同机位容器 + 4 项共享 XR 互动装置）
+    // =========================================================================
+    const dioramaRoot = new THREE.Group();
+    dioramaRoot.name = 'diorama_root';
+    scene.add(dioramaRoot);
+
+    // -------------------------------------------------------------------------
+    // 4.1 风格 A：光学琉璃生态切片 × 全息等高线
+    // -------------------------------------------------------------------------
+    const styleAGroup = new THREE.Group();
+    styleAGroup.name = 'style_A_group';
+    dioramaRoot.add(styleAGroup);
+
+    // A1. 圆角光学玻璃立方体切片（0.28m × 0.24m × 0.28m）
+    const glassGeo = createRoundedBoxGeometry(0.28, 0.24, 0.28, 0.018, 12);
+    const glassMatA = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uSlicerZ: SHARED.uSlicerZ,
+        uSlicerActive: SHARED.uSlicerActive,
+        uTime: SHARED.uTime
+      },
+      vertexShader: `
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+        varying vec3 vLocalPos;
+        void main() {
+          vLocalPos = position;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+        varying vec3 vLocalPos;
+        uniform float uSlicerZ;
+        uniform float uSlicerActive;
+        uniform float uTime;
+
+        void main() {
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(vViewDir);
+          float fresnel = pow(1.0 - abs(dot(N, V)), 3.0);
+
+          // 菲涅尔色散边缘（极细青白-淡紫彩虹微边）
+          vec3 dispCol = mix(vec3(0.68, 0.95, 1.0), vec3(0.84, 0.72, 1.0), sin(vLocalPos.y * 28.0 + fresnel * 4.0) * 0.5 + 0.5);
+          vec3 col = mix(vec3(0.88, 0.97, 1.0), dispCol, fresnel);
+
+          // 高光反射条
+          vec3 L = normalize(vec3(-0.6, 0.8, 0.5));
+          float spec = pow(max(0.0, dot(reflect(-L, N), V)), 42.0);
+          col += vec3(1.0) * spec * 0.55;
+
+          float alpha = 0.06 + fresnel * 0.34 + spec * 0.25;
+
+          // 光刃剖切：切面前方变为极细全息边框
+          if (uSlicerActive > 0.5) {
+            float cutDist = abs(vLocalPos.z - uSlicerZ);
+            if (vLocalPos.z > uSlicerZ) {
+              float grid = smoothstep(0.92, 0.98, abs(sin(vLocalPos.y * 120.0)));
+              alpha = 0.015 + grid * 0.08;
+            }
+            if (cutDist < 0.0022) {
+              col = vec3(0.55, 0.98, 1.0);
+              alpha = 0.85;
+            }
+          }
+
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    const glassCubeA = new THREE.Mesh(glassGeo, glassMatA);
+    glassCubeA.position.y = -0.01;
+    glassCubeA.renderOrder = 4;
+    styleAGroup.add(glassCubeA);
+
+    // A2. 96×96 高细分平滑 FBM 冰川曲面 + 发光拓扑等高线
+    const terrainGeoA = new THREE.PlaneGeometry(0.256, 0.256, 96, 96);
+    terrainGeoA.rotateX(-Math.PI / 2);
+    const terrainMatA = new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: SHARED.uTime,
+        uClimate: SHARED.uClimate,
+        uSlicerZ: SHARED.uSlicerZ,
+        uSlicerActive: SHARED.uSlicerActive
+      },
+      vertexShader: `
+        ${GLSL_FBM}
+        uniform float uClimate;
+        varying vec3 vLocalPos;
+        varying vec3 vNormalEst;
+        varying float vHeight;
+
+        void main() {
+          vec3 p = position;
+          float h = glacierHeight(p.xz, uClimate);
+          p.y = h;
+
+          // 有限差分计算平滑法线（彻底告别 Low Poly）
+          float eps = 0.003;
+          float hx = glacierHeight(p.xz + vec2(eps, 0.0), uClimate);
+          float hz = glacierHeight(p.xz + vec2(0.0, eps), uClimate);
+          vNormalEst = normalize(vec3(h - hx, eps, h - hz));
+          vLocalPos = p;
+          vHeight = h;
+
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vLocalPos;
+        varying vec3 vNormalEst;
+        varying float vHeight;
+        uniform float uTime;
+        uniform float uClimate;
+        uniform float uSlicerZ;
+        uniform float uSlicerActive;
+
+        void main() {
+          vec3 N = normalize(vNormalEst);
+          vec3 L = normalize(vec3(-0.55, 0.80, 0.35));
+          float ndl = max(0.0, dot(N, L));
+
+          // 温润白瓷/冰玉底色
+          vec3 shadowIce = vec3(0.58, 0.82, 0.90);
+          vec3 porcelainSnow = vec3(0.96, 0.98, 0.99);
+          vec3 col = mix(shadowIce, porcelainSnow, 0.35 + ndl * 0.65);
+
+          // 2080 暖色警示微裂纹光脉（零环保口号，靠视觉隐喻）
+          float meltWarn = smoothstep(0.68, 1.0, uClimate);
+          float crack = smoothstep(0.90, 0.98, sin(vLocalPos.x * 95.0 + vLocalPos.z * 70.0));
+          col = mix(col, vec3(1.0, 0.56, 0.34), meltWarn * crack * 0.45);
+
+          // 实时高度发光拓扑等高线
+          float contour = abs(fract(vHeight * 88.0) - 0.5);
+          float line = 1.0 - smoothstep(0.0, 0.065, contour);
+          float scanShimmer = 0.75 + 0.25 * sin(vLocalPos.y * 120.0 - uTime * 2.5);
+          col = mix(col, vec3(0.32, 0.94, 1.0), line * 0.62 * scanShimmer);
+
+          float alpha = 1.0;
+          if (uSlicerActive > 0.5) {
+            float cutDist = abs(vLocalPos.z - uSlicerZ);
+            if (vLocalPos.z > uSlicerZ) {
+              // 切面前方变为半透明全息等高线框，透视水下 90% 冰基
+              alpha = 0.08 + line * 0.48;
+              col = vec3(0.42, 0.95, 1.0);
+            }
+            if (cutDist < 0.0028) {
+              col = vec3(0.85, 1.0, 1.0);
+              alpha = 1.0;
+            }
+          }
+
+          gl_FragColor = vec4(col, alpha);
+          #include <colorspace_fragment>
+        }
+      `
+    });
+    const terrainMeshA = new THREE.Mesh(terrainGeoA, terrainMatA);
+    terrainMeshA.name = 'terrain_a';
+    styleAGroup.add(terrainMeshA);
+
+    // A3. 水下 90% 倒置冰基（underwater_ice_root）+ 深冰气泡
+    function createUnderwaterIceRoot(isObsidian = false) {
+      const geo = new THREE.CylinderGeometry(0.118, 0.012, 0.135, 64, 24, false);
+      geo.translate(0, -0.072, 0);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const ang = Math.atan2(z, x);
+        const r = Math.hypot(x, z);
+        const wave = 1.0 + 0.12 * Math.sin(ang * 3.0 + y * 28.0) + 0.07 * Math.cos(ang * 5.0 - y * 36.0);
+        pos.setXYZ(i, x * wave, y, z * wave);
+      }
+      geo.computeVertexNormals();
+
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: {
+          uClimate: SHARED.uClimate,
+          uSlicerZ: SHARED.uSlicerZ,
+          uSlicerActive: SHARED.uSlicerActive,
+          uTime: SHARED.uTime,
+          uObsidian: { value: isObsidian ? 1.0 : 0.0 }
+        },
+        vertexShader: `
+          uniform float uClimate;
+          varying vec3 vLocalPos;
+          varying vec3 vNormalW;
+          varying vec3 vViewDir;
+          void main() {
+            vec3 p = position;
+            // 随年份消融变薄
+            float shrink = mix(1.06, 0.68, uClimate);
+            p.xz *= shrink;
+            p.y *= mix(1.08, 0.72, uClimate);
+            vLocalPos = p;
+            vec4 wp = modelMatrix * vec4(p, 1.0);
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            vViewDir = normalize(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vLocalPos;
+          varying vec3 vNormalW;
+          varying vec3 vViewDir;
+          uniform float uClimate;
+          uniform float uSlicerZ;
+          uniform float uSlicerActive;
+          uniform float uTime;
+          uniform float uObsidian;
+
+          void main() {
+            vec3 N = normalize(vNormalW);
+            vec3 V = normalize(vViewDir);
+            float fresnel = pow(1.0 - abs(dot(N, V)), 2.2);
+            float depthNorm = clamp(-vLocalPos.y / 0.14, 0.0, 1.0);
+
+            vec3 topCol = uObsidian > 0.5 ? vec3(0.06, 0.18, 0.28) : vec3(0.32, 0.76, 0.86);
+            vec3 deepCol = uObsidian > 0.5 ? vec3(0.18, 0.08, 0.34) : vec3(0.12, 0.42, 0.58);
+            vec3 col = mix(topCol, deepCol, depthNorm);
+            col += (uObsidian > 0.5 ? vec3(0.18, 0.88, 1.0) : vec3(0.55, 0.96, 1.0)) * fresnel * 0.55;
+
+            // 2080 暖色裂纹警告光脉
+            float warn = smoothstep(0.62, 1.0, uClimate);
+            float vein = smoothstep(0.88, 0.97, sin(vLocalPos.y * 130.0 + vLocalPos.x * 80.0 + uTime * 1.5));
+            col = mix(col, vec3(1.0, 0.48, 0.25), warn * vein * 0.65);
+
+            float alpha = 0.84;
+            if (uSlicerActive > 0.5) {
+              float cutDist = abs(vLocalPos.z - uSlicerZ);
+              if (vLocalPos.z > uSlicerZ) {
+                float grid = 1.0 - smoothstep(0.0, 0.08, abs(fract(vLocalPos.y * 75.0) - 0.5));
+                alpha = 0.08 + grid * 0.38;
+              }
+              if (cutDist < 0.0028) {
+                col = vec3(0.65, 1.0, 1.0);
+                alpha = 0.98;
+              }
+            }
+
+            gl_FragColor = vec4(col, alpha);
+            #include <colorspace_fragment>
+          }
+        `
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.name = 'underwater_ice_root';
+      return m;
+    }
+    styleAGroup.add(createUnderwaterIceRoot(false));
+
+    // A4. 风格 A 焦散青绿液面
+    const waterGeoA = new THREE.PlaneGeometry(0.254, 0.254, 48, 48);
+    waterGeoA.rotateX(-Math.PI / 2);
+    const waterMatA = new THREE.ShaderMaterial({
+      transparent: true,
+      uniforms: { uTime: SHARED.uTime, uClimate: SHARED.uClimate },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uClimate;
+        varying vec3 vLocalPos;
+        void main() {
+          vec3 p = position;
+          float seaLevel = mix(-0.012, 0.016, uClimate);
+          float amp = mix(0.0005, 0.0022, uClimate);
+          p.y = seaLevel + sin(p.x * 48.0 + uTime * 2.2) * cos(p.z * 48.0 - uTime * 1.9) * amp;
+          vLocalPos = p;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec3 vLocalPos;
+        void main() {
+          vec2 xz = vLocalPos.xz * 42.0;
+          float c1 = sin(xz.x + sin(xz.y + uTime * 0.8)) * cos(xz.y - uTime * 0.6);
+          float caustic = smoothstep(0.45, 0.95, c1 * 0.5 + 0.5);
+          vec3 col = mix(vec3(0.22, 0.72, 0.78), vec3(0.62, 0.96, 0.96), caustic * 0.65);
+          gl_FragColor = vec4(col, 0.58);
+          #include <colorspace_fragment>
+        }
+      `
+    });
+    const waterMeshA = new THREE.Mesh(waterGeoA, waterMatA);
+    waterMeshA.renderOrder = 2;
+    styleAGroup.add(waterMeshA);
+
+    // A5. 2 个极简半透明磨砂琉璃/光雕微生命体剪影（企鹅与幼熊意象）
+    function createFrostedSilhouette(isBear = false) {
+      const group = new THREE.Group();
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: {
+          uTime: SHARED.uTime,
+          uHover: { value: 0.0 }
+        },
+        vertexShader: `
+          varying vec3 vNormalW;
+          varying vec3 vViewDir;
+          varying vec3 vLocalPos;
+          void main() {
+            vLocalPos = position;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            vViewDir = normalize(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vNormalW;
+          varying vec3 vViewDir;
+          varying vec3 vLocalPos;
+          uniform float uTime;
+          uniform float uHover;
+          void main() {
+            vec3 N = normalize(vNormalW);
+            vec3 V = normalize(vViewDir);
+            float rim = pow(1.0 - abs(dot(N, V)), 2.0);
+            float core = pow(max(0.0, dot(N, V)), 2.5);
+            float pulse = 0.75 + 0.25 * sin(uTime * 3.5);
+            vec3 glassCol = vec3(0.75, 0.94, 0.98);
+            vec3 warmCore = vec3(1.0, 0.92, 0.78) * (0.55 + uHover * 0.85 * pulse);
+            vec3 col = mix(glassCol, warmCore, core * 0.65) + vec3(0.65, 0.96, 1.0) * rim * 0.6;
+            gl_FragColor = vec4(col, 0.52 + rim * 0.38);
+          }
+        `
+      });
+
+      if (!isBear) {
+        const pts = [
+          new THREE.Vector2(0, 0), new THREE.Vector2(0.011, 0.002),
+          new THREE.Vector2(0.013, 0.016), new THREE.Vector2(0.009, 0.032),
+          new THREE.Vector2(0.0085, 0.042), new THREE.Vector2(0, 0.046)
+        ];
+        const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), mat);
+        group.add(body);
+        group.name = 'silhouette_penguin';
+      } else {
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.015, 20, 16), mat);
+        torso.scale.set(0.95, 1.1, 1.05);
+        torso.position.y = 0.016;
+        group.add(torso);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.012, 20, 16), mat);
+        head.position.set(0, 0.035, 0.004);
+        group.add(head);
+        [-1, 1].forEach((s) => {
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.0036, 10, 10), mat);
+          ear.position.set(s * 0.009, 0.045, 0.002);
+          group.add(ear);
+        });
+        group.name = 'silhouette_bear';
+      }
+      group.userData.mat = mat;
+      return group;
+    }
+    const silPenguin = createFrostedSilhouette(false);
+    silPenguin.position.set(0.048, 0.014, 0.042);
+    styleAGroup.add(silPenguin);
+
+    const silBear = createFrostedSilhouette(true);
+    silBear.position.set(-0.058, 0.022, 0.018);
+    silBear.rotation.y = 0.45;
+    styleAGroup.add(silBear);
+
+    // -------------------------------------------------------------------------
+    // 4.2 风格 B：暗调生物荧光极地 × 液态水银极光
+    // -------------------------------------------------------------------------
+    const styleBGroup = new THREE.Group();
+    styleBGroup.name = 'style_B_group';
+    styleBGroup.visible = false;
+    dioramaRoot.add(styleBGroup);
+
+    // B1. 96×96 黑曜石冰川（强冷青 + 极光紫 Fake SSS 刃光）
+    const terrainGeoB = new THREE.PlaneGeometry(0.264, 0.264, 96, 96);
+    terrainGeoB.rotateX(-Math.PI / 2);
+    const terrainMatB = new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: SHARED.uTime,
+        uClimate: SHARED.uClimate,
+        uSlicerZ: SHARED.uSlicerZ,
+        uSlicerActive: SHARED.uSlicerActive
+      },
+      vertexShader: `
+        ${GLSL_FBM}
+        uniform float uClimate;
+        varying vec3 vLocalPos;
+        varying vec3 vNormalEst;
+        varying vec3 vViewDir;
+        varying float vHeight;
+
+        void main() {
+          vec3 p = position;
+          float h = glacierHeight(p.xz, uClimate) * 1.08;
+          p.y = h;
+          float eps = 0.003;
+          float hx = glacierHeight(p.xz + vec2(eps, 0.0), uClimate) * 1.08;
+          float hz = glacierHeight(p.xz + vec2(0.0, eps), uClimate) * 1.08;
+          vNormalEst = normalize(vec3(h - hx, eps, h - hz));
+          vLocalPos = p;
+          vHeight = h;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vLocalPos;
+        varying vec3 vNormalEst;
+        varying vec3 vViewDir;
+        varying float vHeight;
+        uniform float uTime;
+        uniform float uClimate;
+        uniform float uSlicerZ;
+        uniform float uSlicerActive;
+
+        void main() {
+          vec3 N = normalize(vNormalEst);
+          vec3 V = normalize(vViewDir);
+          vec3 L = normalize(vec3(-0.6, 0.75, 0.3));
+          float ndl = max(0.0, dot(N, L));
+          float rim = pow(1.0 - max(dot(N, V), 0.0), 2.3);
+
+          // 午夜黑曜基底
+          vec3 obsidian = vec3(0.025, 0.045, 0.085);
+          vec3 ridgeCyan = vec3(0.12, 0.92, 0.98);
+          vec3 auroraViolet = vec3(0.62, 0.32, 0.98);
+
+          vec3 sssCol = mix(ridgeCyan, auroraViolet, sin(vLocalPos.x * 24.0 + uTime * 0.6) * 0.5 + 0.5);
+          vec3 col = obsidian + sssCol * (rim * 0.85 + pow(ndl, 2.2) * 0.45);
+
+          // 2080 警告脉动
+          float warn = smoothstep(0.65, 1.0, uClimate);
+          col = mix(col, vec3(1.0, 0.35, 0.32), warn * rim * 0.45);
+
+          float alpha = 1.0;
+          if (uSlicerActive > 0.5) {
+            float cutDist = abs(vLocalPos.z - uSlicerZ);
+            if (vLocalPos.z > uSlicerZ) {
+              float contour = 1.0 - smoothstep(0.0, 0.08, abs(fract(vHeight * 85.0) - 0.5));
+              alpha = 0.06 + contour * 0.52;
+              col = auroraViolet;
+            }
+            if (cutDist < 0.0028) {
+              col = ridgeCyan;
+              alpha = 1.0;
+            }
+          }
+
+          gl_FragColor = vec4(col, alpha);
+          #include <colorspace_fragment>
+        }
+      `
+    });
+    const terrainMeshB = new THREE.Mesh(terrainGeoB, terrainMatB);
+    terrainMeshB.name = 'terrain_b';
+    styleBGroup.add(terrainMeshB);
+    styleBGroup.add(createUnderwaterIceRoot(true));
+
+    // B2. 暗色镜面液态水银海面 + 生物荧光浮游微粒涟漪
+    const waterGeoB = new THREE.PlaneGeometry(0.264, 0.264, 64, 64);
+    waterGeoB.rotateX(-Math.PI / 2);
+    const waterMatB = new THREE.ShaderMaterial({
+      transparent: true,
+      uniforms: {
+        uTime: SHARED.uTime,
+        uClimate: SHARED.uClimate,
+        uRipples: SHARED.uRipples
+      },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uClimate;
+        uniform vec4 uRipples[4];
+        varying vec3 vLocalPos;
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+
+        void main() {
+          vec3 p = position;
+          float seaLevel = mix(-0.012, 0.016, uClimate);
+          float w = sin(p.x * 42.0 + uTime * 2.4) * cos(p.z * 38.0 - uTime * 2.0) * 0.0012;
+          p.y = seaLevel + w;
+          vLocalPos = p;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vNormalW = normalize(vec3(-cos(p.x * 42.0 + uTime * 2.4) * 0.05, 1.0, sin(p.z * 38.0 - uTime * 2.0) * 0.05));
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vLocalPos;
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+        uniform float uTime;
+        uniform vec4 uRipples[4];
+
+        void main() {
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(vViewDir);
+          vec3 R = reflect(-V, N);
+
+          // 液态水银金属反射 + 极光倒影
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+          float auroraRefl = pow(max(0.0, sin(R.x * 5.0 + uTime * 0.8) * 0.5 + 0.5), 3.0);
+          vec3 mercury = mix(vec3(0.05, 0.08, 0.12), vec3(0.45, 0.62, 0.72), fresnel * 0.8);
+          mercury += mix(vec3(0.10, 0.85, 0.95), vec3(0.65, 0.35, 1.0), R.z * 0.5 + 0.5) * auroraRefl * 0.35;
+
+          // 生物荧光浮游微粒扩散涟漪（Plankton Ripples）
+          float bioGlow = 0.0;
+          for (int i = 0; i < 4; i++) {
+            vec4 r = uRipples[i];
+            if (r.z >= 0.0) {
+              float d = length(vLocalPos.xz - r.xy);
+              float front = r.z * 0.085;
+              float band = abs(d - front);
+              if (band < 0.022) {
+                float fade = max(0.0, 1.0 - r.z / 1.8);
+                float sparkle = 0.65 + 0.35 * sin(vLocalPos.x * 180.0 + uTime * 12.0) * cos(vLocalPos.z * 180.0);
+                bioGlow += pow(cos((band / 0.022) * 1.5708), 2.0) * fade * r.w * sparkle;
+              }
+            }
+          }
+          mercury += vec3(0.18, 0.98, 1.0) * bioGlow * 1.45;
+
+          gl_FragColor = vec4(mercury, 0.90);
+          #include <colorspace_fragment>
+        }
+      `
+    });
+    const waterMeshB = new THREE.Mesh(waterGeoB, waterMatB);
+    waterMeshB.name = 'water_b';
+    styleBGroup.add(waterMeshB);
+
+    // -------------------------------------------------------------------------
+    // 4.3 风格 C：无多边形 Raymarching SDF 液态光雕样本
+    // -------------------------------------------------------------------------
+    const styleCGroup = new THREE.Group();
+    styleCGroup.name = 'style_C_group';
+    styleCGroup.visible = false;
+    dioramaRoot.add(styleCGroup);
+
+    const sdfBoundsGeo = createRoundedBoxGeometry(0.28, 0.26, 0.28, 0.045, 10);
+    const sdfMatC = new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.BackSide, // 从背面渲染包围盒，确保相机进入包围盒内也稳定歩进
+      depthWrite: false,
+      uniforms: {
+        uTime: SHARED.uTime,
+        uClimate: SHARED.uClimate,
+        uSlicerZ: SHARED.uSlicerZ,
+        uSlicerActive: SHARED.uSlicerActive
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vWorldPos;
+        uniform float uTime;
+        uniform float uClimate;
+        uniform float uSlicerZ;
+        uniform float uSlicerActive;
+
+        // 平滑布尔融合 smin
+        float smin(float a, float b, float k) {
+          float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+          return mix(b, a, h) - k * h * (1.0 - h);
+        }
+
+        float sdRoundBox(vec3 p, vec3 b, float r) {
+          vec3 q = abs(p) - b;
+          return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
+        }
+
+        // 零棱角液态冰玉 SDF 场（冰川山峰 + 水下 90% 倒置冰根）
+        float mapLiquidGlacier(vec3 p) {
+          float meltScale = mix(1.15, 0.62, uClimate);
+          float flow = sin(p.x * 26.0 + uTime * 1.1) * cos(p.z * 24.0 - uTime * 0.9) * 0.0045;
+
+          // 主峰（-Z 偏左）
+          vec3 q1 = p - vec3(-0.018, 0.025 * meltScale, -0.032);
+          float peak1 = length(q1 * vec3(1.1, 0.65 / meltScale, 1.1)) - 0.052;
+
+          // 侧峰
+          vec3 q2 = p - vec3(0.035, 0.014 * meltScale, -0.022);
+          float peak2 = length(q2 * vec3(1.2, 0.8 / meltScale, 1.2)) - 0.038;
+
+          // 水下 90% 倒置液态冰根
+          vec3 qRoot = p - vec3(0.0, -0.048, 0.0);
+          float root = length(qRoot * vec3(0.95, 0.68, 0.95)) - 0.068 * mix(1.05, 0.72, uClimate);
+
+          float d = smin(peak1, peak2, 0.028);
+          d = smin(d, root, 0.035) + flow;
+
+          // 真·数学级 SDF 平面剖切
+          if (uSlicerActive > 0.5) {
+            float slicePlane = p.z - uSlicerZ;
+            d = max(d, slicePlane);
+          }
+          return d;
+        }
+
+        vec3 calcNormal(vec3 p) {
+          vec2 e = vec2(0.0015, 0.0);
+          return normalize(vec3(
+            mapLiquidGlacier(p + e.xyy) - mapLiquidGlacier(p - e.xyy),
+            mapLiquidGlacier(p + e.yxy) - mapLiquidGlacier(p - e.yxy),
+            mapLiquidGlacier(p + e.yyx) - mapLiquidGlacier(p - e.yyx)
+          ));
+        }
+
+        void main() {
+          vec3 ro = cameraPosition;
+          vec3 rd = normalize(vWorldPos - cameraPosition);
+
+          // 求射线与局部圆角盒（0.28m）的起点与终点
+          float tMax = length(vWorldPos - cameraPosition);
+          float t = max(0.0, tMax - 0.38);
+          bool hit = false;
+          float minD = 1.0;
+          float fogAccum = 0.0;
+
+          // 56 步自适应 Raymarching
+          for (int i = 0; i < 56; i++) {
+            vec3 pos = ro + rd * t;
+            float boxD = sdRoundBox(pos - vec3(0.0, -0.01, 0.0), vec3(0.115, 0.105, 0.115), 0.025);
+            if (boxD < 0.02) {
+              float d = mapLiquidGlacier(pos);
+              minD = min(minD, d);
+              // 体积雾气累积
+              fogAccum += exp(-abs(d) * 42.0) * 0.032;
+              if (d < 0.0012) {
+                hit = true;
+                break;
+              }
+              t += max(0.0025, d * 0.72);
+            } else {
+              t += max(0.006, boxD * 0.85);
+            }
+            if (t > tMax) break;
+          }
+
+          vec3 col = vec3(0.0);
+          float alpha = 0.0;
+
+          if (hit) {
+            vec3 hitPos = ro + rd * t;
+            vec3 N = calcNormal(hitPos);
+            vec3 V = -rd;
+            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+            float ndl = max(0.0, dot(N, normalize(vec3(-0.5, 0.8, 0.4))));
+
+            // 液态冰玉质感
+            vec3 jadeBase = mix(vec3(0.16, 0.62, 0.74), vec3(0.84, 0.98, 0.99), 0.35 + ndl * 0.65);
+            col = jadeBase + vec3(0.45, 0.96, 1.0) * fresnel * 0.75;
+
+            // 点亮 SDF 剖面发光边缘
+            if (uSlicerActive > 0.5 && abs(hitPos.z - uSlicerZ) < 0.003) {
+              float ring = 0.6 + 0.4 * sin(length(hitPos.xy) * 180.0 - uTime * 4.0);
+              col = mix(col, vec3(0.75, 1.0, 1.0), 0.85 * ring);
+            }
+            alpha = 0.96;
+          } else {
+            // 未击中实体时显示内部体积极光雾气 + 外壳水晶光泽
+            vec3 volMist = mix(vec3(0.18, 0.78, 0.88), vec3(0.55, 0.45, 0.96), sin(uTime * 0.8) * 0.5 + 0.5);
+            col = volMist * fogAccum * 1.4;
+            alpha = clamp(fogAccum * 0.9, 0.0, 0.55);
+          }
+
+          // 外层水晶玻璃壳微弱边缘高光
+          vec3 boxNorm = normalize(vWorldPos - vec3(0.0, -0.01, 0.0));
+          float shellRim = pow(1.0 - abs(dot(boxNorm, rd)), 3.2);
+          col += vec3(0.72, 0.95, 1.0) * shellRim * 0.45;
+          alpha = max(alpha, 0.06 + shellRim * 0.32);
+
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    const sdfVolumeMesh = new THREE.Mesh(sdfBoundsGeo, sdfMatC);
+    sdfVolumeMesh.position.y = -0.01;
+    styleCGroup.add(sdfVolumeMesh);
+
+    // =========================================================================
+    // 5. 四项共享科幻 XR 互动装置（独立于 A/B/C，切换风格时完全保留状态）
+    // =========================================================================
+    // I1. 空间光刃平面（X-Ray Cross-Section Slicer Plane）
+    const slicerPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.31, 0.27),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: { uTime: SHARED.uTime, uActive: SHARED.uSlicerActive },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+        `,
+        fragmentShader: `
+          varying vec2 vUv;
+          uniform float uTime;
+          uniform float uActive;
+          void main() {
+            if (uActive < 0.5) discard;
+            float border = smoothstep(0.46, 0.50, max(abs(vUv.x - 0.5), abs(vUv.y - 0.5)));
+            float scan = 0.5 + 0.5 * sin(vUv.y * 80.0 - uTime * 4.0);
+            vec3 col = vec3(0.45, 0.96, 1.0);
+            float alpha = border * 0.72 + 0.04 + scan * 0.03;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      })
+    );
+    slicerPlane.renderOrder = 6;
+    dioramaRoot.add(slicerPlane);
+
+    // 深冰发光气泡（仅在水下冰基区域漂浮，光刃切过时格外清晰）
+    const BUBBLE_COUNT = 160;
+    const bPos = new Float32Array(BUBBLE_COUNT * 3);
+    for (let i = 0; i < BUBBLE_COUNT; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const r = Math.random() * 0.085;
+      bPos[i * 3] = Math.cos(ang) * r;
+      bPos[i * 3 + 1] = -0.015 - Math.random() * 0.11;
+      bPos[i * 3 + 2] = Math.sin(ang) * r;
+    }
+    const bubbleGeo = new THREE.BufferGeometry();
+    bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+    const deepBubbles = new THREE.Points(
+      bubbleGeo,
+      new THREE.PointsMaterial({ color: '#9cf6ff', size: 0.0038, transparent: true, opacity: 0.65, depthWrite: false })
+    );
+    dioramaRoot.add(deepBubbles);
+
+    // I2. 外围全息时间轨道环（orbital_time_ring + 可拖拽时间光珠 time_orb）
+    const ORBIT_RADIUS = 0.205;
+    const orbitalRing = new THREE.Group();
+    orbitalRing.name = 'orbital_time_ring';
+    const ringTrack = new THREE.Mesh(
+      new THREE.TorusGeometry(ORBIT_RADIUS, 0.0012, 8, 96),
+      new THREE.MeshBasicMaterial({ color: '#6ee7f5', transparent: true, opacity: 0.48 })
+    );
+    ringTrack.rotation.x = Math.PI / 2;
+    orbitalRing.add(ringTrack);
+
+    const timeOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0085, 16, 16),
+      new THREE.MeshBasicMaterial({ color: '#b4fbff' })
+    );
+    timeOrb.name = 'time_orb';
+    orbitalRing.add(timeOrb);
+    dioramaRoot.add(orbitalRing);
+
+    // I3. 600 颗极光冰晶粒子 + 鼠标焦点三维引力场
+    const DUST_COUNT = 600;
+    const dustPos = new Float32Array(DUST_COUNT * 3);
+    const dustBase = new Float32Array(DUST_COUNT * 3);
+    const dustVel = new Float32Array(DUST_COUNT * 3);
+    for (let i = 0; i < DUST_COUNT; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 0.15 + Math.random() * 0.14;
+      const y = -0.10 + Math.random() * 0.28;
+      const x = Math.cos(ang) * rad;
+      const z = Math.sin(ang) * rad;
+      dustPos[i * 3] = dustBase[i * 3] = x;
+      dustPos[i * 3 + 1] = dustBase[i * 3 + 1] = y;
+      dustPos[i * 3 + 2] = dustBase[i * 3 + 2] = z;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uGravityPos: { value: new THREE.Vector3() },
+        uGravityOn: { value: 0.0 },
+        uStyleTheme: SHARED.uStyleTheme
+      },
+      vertexShader: `
+        uniform vec3 uGravityPos;
+        uniform float uGravityOn;
+        varying float vBoost;
+        void main() {
+          float dist = length(position - uGravityPos);
+          vBoost = uGravityOn * smoothstep(0.14, 0.01, dist);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = (4.5 + vBoost * 7.5) * (0.5 / max(0.2, -mv.z));
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        varying float vBoost;
+        uniform float uStyleTheme;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          float a = smoothstep(0.5, 0.08, d) * (0.48 + vBoost * 0.52);
+          if (a < 0.01) discard;
+          vec3 colA = vec3(0.72, 0.96, 1.0);
+          vec3 colB = mix(vec3(0.25, 0.95, 1.0), vec3(0.75, 0.45, 1.0), vBoost);
+          vec3 col = uStyleTheme > 0.5 && uStyleTheme < 1.5 ? colB : colA;
+          gl_FragColor = vec4(col, a);
+        }
+      `
+    });
+    const auroraDust = new THREE.Points(dustGeo, dustMat);
+    dioramaRoot.add(auroraDust);
+
+    // I4. 空间相位展开全息拓扑波纹环
+    const phaseWaveRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.11, 64),
+      new THREE.MeshBasicMaterial({ color: '#8af6ff', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+    );
+    phaseWaveRing.rotation.x = -Math.PI / 2;
+    dioramaRoot.add(phaseWaveRing);
+
+    // =========================================================================
+    // 6. 沉浸态极地世界（自动响应当前 A/B/C 风格色温 + 年份气候 + 60% 渐进裁剪）
+    // =========================================================================
+    const immersiveGroup = new THREE.Group();
+    immersiveGroup.visible = false;
+    scene.add(immersiveGroup);
+
+    const PROG_VARS = `
+      uniform float uImmersion;
+      uniform vec3 uCamPos;
+      varying vec3 vProgWorldPos;
+    `;
+    const PROG_CLIP = `
+      vec3 pDir = normalize(vProgWorldPos - uCamPos);
+      float horizAngle = acos(clamp(-normalize(vec2(pDir.x, pDir.z) + vec2(0.0, -0.0001)).y, -1.0, 1.0));
+      float pAngle = mix(horizAngle, acos(clamp(-pDir.z, -1.0, 1.0)), 0.20);
+      float edgeNoise = sin(pDir.y * 8.0 + uTime * 0.9) * 0.05 * sin(uImmersion * 3.14159);
+      float pEdge = mix(-0.22, 3.14159 + 0.22, uImmersion) + edgeNoise;
+      if (pAngle > pEdge + 0.18) discard;
+      float pAlphaBand = 1.0 - smoothstep(pEdge - 0.18, pEdge + 0.18, pAngle);
+      float pGlow = smoothstep(pEdge - 0.18, pEdge, pAngle) * (1.0 - smoothstep(pEdge, pEdge + 0.18, pAngle));
+      col = mix(col, vec3(0.74, 0.96, 1.0), pGlow * 0.85);
+    `;
+
+    // 沉浸态极光天空盒
+    const immSky = new THREE.Mesh(
+      new THREE.SphereGeometry(280, 42, 28),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uTime: SHARED.uTime, uImmersion: SHARED.uImmersion, uCamPos: SHARED.uCamPos, uStyleTheme: SHARED.uStyleTheme },
+        vertexShader: `
+          varying vec3 vDir;
+          varying vec3 vProgWorldPos;
+          void main() {
+            vDir = normalize(position);
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vProgWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vDir;
+          uniform float uTime;
+          uniform float uStyleTheme;
+          ${PROG_VARS}
+          void main() {
+            float elev = clamp(vDir.y, -0.1, 1.0);
+            float isB = smoothstep(0.5, 1.0, uStyleTheme) * (1.0 - smoothstep(1.2, 1.8, uStyleTheme));
+            vec3 skyLow = mix(vec3(0.84, 0.90, 0.92), vec3(0.04, 0.09, 0.16), isB);
+            vec3 skyHigh = mix(vec3(0.42, 0.62, 0.74), vec3(0.02, 0.03, 0.08), isB);
+            vec3 col = mix(skyLow, skyHigh, smoothstep(0.0, 0.65, elev));
+
+            float az = atan(vDir.x, -vDir.z);
+            float ribbon = pow(max(0.0, sin(az * 5.0 + uTime * 0.25) * 0.6 + cos(az * 8.0 - uTime * 0.18) * 0.4), 2.2);
+            vec3 aurCol = mix(vec3(0.48, 0.96, 0.88), vec3(0.55, 0.35, 1.0), isB * 0.55);
+            col += aurCol * ribbon * smoothstep(0.1, 0.6, elev) * 0.55;
+
+            ${PROG_CLIP}
+            gl_FragColor = vec4(col, pAlphaBand);
+          }
+        `
+      })
+    );
+    immSky.renderOrder = -5;
+    immersiveGroup.add(immSky);
+
+    // 沉浸态波涛海面（风格 B 为液态水银，A/C 为翡翠极地海）
+    const immOceanGeo = new THREE.PlaneGeometry(340, 340, 120, 120);
+    immOceanGeo.rotateX(-Math.PI / 2);
+    const immOcean = new THREE.Mesh(
+      immOceanGeo,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: { uTime: SHARED.uTime, uClimate: SHARED.uClimate, uImmersion: SHARED.uImmersion, uCamPos: SHARED.uCamPos, uStyleTheme: SHARED.uStyleTheme },
+        vertexShader: `
+          uniform float uTime;
+          uniform float uClimate;
+          varying float vH;
+          varying vec3 vProgWorldPos;
+          void main() {
+            vec3 p = position;
+            float amp = mix(0.45, 1.85, uClimate);
+            float h = (sin(p.x * 0.09 + uTime * 1.2) + cos(p.z * 0.11 - uTime * 0.95)) * amp * 0.5;
+            p.y += h - 0.35;
+            vH = h;
+            vec4 wp = modelMatrix * vec4(p, 1.0);
+            vProgWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          varying float vH;
+          uniform float uTime;
+          uniform float uStyleTheme;
+          ${PROG_VARS}
+          void main() {
+            float isB = smoothstep(0.5, 1.0, uStyleTheme) * (1.0 - smoothstep(1.2, 1.8, uStyleTheme));
+            vec3 seaA = mix(vec3(0.06, 0.28, 0.38), vec3(0.24, 0.68, 0.76), clamp(vH * 0.4 + 0.5, 0.0, 1.0));
+            vec3 seaB = mix(vec3(0.03, 0.06, 0.10), vec3(0.32, 0.48, 0.62), clamp(vH * 0.5 + 0.5, 0.0, 1.0));
+            vec3 col = mix(seaA, seaB, isB);
+            float foam = smoothstep(0.55, 0.95, vH);
+            col = mix(col, mix(vec3(0.94, 0.98, 1.0), vec3(0.22, 0.96, 1.0), isB), foam * 0.75);
+            ${PROG_CLIP}
+            gl_FragColor = vec4(col, pAlphaBand);
+          }
+        `
+      })
+    );
+    immersiveGroup.add(immOcean);
+
+    // 沉浸态环绕巨型冰川峭壁（随气候年份生长/消融）
+    const immCliffMat = new THREE.ShaderMaterial({
+      transparent: true,
+      uniforms: { uTime: SHARED.uTime, uClimate: SHARED.uClimate, uImmersion: SHARED.uImmersion, uCamPos: SHARED.uCamPos, uStyleTheme: SHARED.uStyleTheme },
+      vertexShader: `
+        uniform float uClimate;
+        varying vec3 vNormW;
+        varying vec3 vProgWorldPos;
+        void main() {
+          vec3 p = position;
+          p.y *= mix(1.18, 0.58, uClimate);
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vProgWorldPos = wp.xyz;
+          vNormW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vNormW;
+        uniform float uTime;
+        uniform float uStyleTheme;
+        ${PROG_VARS}
+        void main() {
+          float isB = smoothstep(0.5, 1.0, uStyleTheme) * (1.0 - smoothstep(1.2, 1.8, uStyleTheme));
+          float ndl = max(0.0, dot(normalize(vNormW), normalize(vec3(-0.6, 0.7, 0.4))));
+          vec3 colA = mix(vec3(0.35, 0.68, 0.78), vec3(0.92, 0.97, 0.99), ndl);
+          vec3 colB = mix(vec3(0.03, 0.05, 0.10), vec3(0.20, 0.88, 0.96), pow(ndl, 1.8));
+          vec3 col = mix(colA, colB, isB);
+          ${PROG_CLIP}
+          gl_FragColor = vec4(col, pAlphaBand);
+        }
+      `
+    });
+    [[-6, 0, -44, 46, 15], [-30, 0, -48, 30, 12], [32, 0, -36, 36, 14], [48, 0, -6, 28, 12], [-46, 0, -24, 24, 11]].forEach(([x, y, z, h, r]) => {
+      const g = new THREE.CylinderGeometry(r * 0.2, r, h, 24, 6);
+      g.translate(0, h * 0.45, 0);
+      const m = new THREE.Mesh(g, immCliffMat);
+      m.position.set(x, y, z);
+      immersiveGroup.add(m);
+    });
+
+    // =========================================================================
+    // 7. 交互逻辑：A/B/C 切换、光刃、轨道环、引力场、双击相位展开
+    // =========================================================================
+    const state = {
+      style: 'A',
+      year: 2026,
+      targetYear: 2026,
+      slicerAutoFollow: true,
+      slicerZ: 0.02,
+      targetSlicerZ: 0.02,
+      immersion: 0.0,
+      targetImmersion: 0.0,
+      savedCamPos: DESKTOP_CAM_POS.clone(),
+      savedTarget: DESKTOP_CAM_TARGET.clone(),
+      fpYaw: 0.0,
+      fpPitch: -0.04,
+      isDraggingFp: false,
+      isDraggingOrb: false,
+      lastPointer: { x: 0, y: 0 },
+      gravityOn: 0.0,
+      gravityPos: new THREE.Vector3(0, 0.04, 0),
+      hoveredBio: null,
+      phaseWaveAge: -1,
+      ripples: []
+    };
+
+    const styleButtons = document.querySelectorAll('.style-btn');
+    const statusTitle = document.getElementById('status-title');
+    const yearSlider = document.getElementById('year-slider');
+    const yearVal = document.getElementById('year-val');
+    const slicerSlider = document.getElementById('slicer-slider');
+    const slicerVal = document.getElementById('slicer-val');
+    const btnSlicerToggle = document.getElementById('btn-slicer-toggle');
+    const immersionSlider = document.getElementById('immersion-slider');
+    const immersionVal = document.getElementById('immersion-val');
+    const btnPhase = document.getElementById('btn-phase');
+    const phaseLabel = document.getElementById('phase-label');
+
+    function setStyle(styleKey) {
+      state.style = styleKey;
+      styleAGroup.visible = styleKey === 'A';
+      styleBGroup.visible = styleKey === 'B';
+      styleCGroup.visible = styleKey === 'C';
+      SHARED.uStyleTheme.value = styleKey === 'A' ? 0.0 : (styleKey === 'B' ? 1.0 : 2.0);
+      roomDimUniform.value = styleKey === 'B' && state.immersion < 0.1 ? 0.42 : 1.0;
+
+      styleButtons.forEach((b) => b.classList.toggle('active', b.dataset.style === styleKey));
+      const names = {
+        A: '风格 A · 光学琉璃全息',
+        B: '风格 B · 生物荧光液态极地',
+        C: '风格 C · SDF 液态光雕'
+      };
+      statusTitle.textContent = names[styleKey];
+    }
+
+    styleButtons.forEach((btn) => btn.addEventListener('click', () => setStyle(btn.dataset.style)));
+
+    document.getElementById('btn-collapse').addEventListener('click', (e) => {
+      const collapsed = document.getElementById('param-body').classList.toggle('collapsed');
+      e.target.textContent = collapsed ? '展开' : '收起';
+    });
+
+    btnSlicerToggle.addEventListener('click', () => {
+      state.slicerAutoFollow = !state.slicerAutoFollow;
+      btnSlicerToggle.classList.toggle('on', state.slicerAutoFollow);
+      btnSlicerToggle.textContent = state.slicerAutoFollow ? '跟随指针' : '手动固定';
+    });
+
+    slicerSlider.addEventListener('input', (e) => {
+      state.slicerAutoFollow = false;
+      btnSlicerToggle.classList.remove('on');
+      btnSlicerToggle.textContent = '手动固定';
+      state.targetSlicerZ = parseFloat(e.target.value);
+      slicerVal.textContent = `${state.targetSlicerZ >= 0 ? '+' : ''}${state.targetSlicerZ.toFixed(2)}m`;
+    });
+
+    function setTargetYear(yr) {
+      state.targetYear = THREE.MathUtils.clamp(yr, 1920, 2080);
+      yearSlider.value = Math.round(state.targetYear);
+      yearVal.textContent = Math.round(state.targetYear);
+    }
+    yearSlider.addEventListener('input', (e) => setTargetYear(parseFloat(e.target.value)));
+    document.querySelectorAll('.year-label').forEach((lbl) => {
+      lbl.addEventListener('click', () => setTargetYear(parseFloat(lbl.dataset.year)));
+    });
+
+    function setTargetImmersion(val) {
+      const clamped = THREE.MathUtils.clamp(val, 0, 1);
+      if (state.targetImmersion === 0 && clamped > 0) {
+        state.savedCamPos.copy(camera.position);
+        state.savedTarget.copy(controls.target);
+        state.fpYaw = 0.0;
+        state.fpPitch = -0.04;
+        state.phaseWaveAge = 0; // 炸开拓扑波纹
+      }
+      state.targetImmersion = clamped;
+      if (clamped > 0) controls.enabled = false;
+      const pct = Math.round(clamped * 100);
+      immersionSlider.value = pct;
+      immersionVal.textContent = `${pct}%`;
+      btnPhase.classList.toggle('expanded', clamped > 0);
+      phaseLabel.textContent = clamped > 0 ? '收起至桌面' : '展开空间相位';
+    }
+
+    btnPhase.addEventListener('click', () => setTargetImmersion(state.targetImmersion > 0 ? 0.0 : 0.60));
+    immersionSlider.addEventListener('input', (e) => setTargetImmersion(parseFloat(e.target.value) / 100));
+
+    // Raycasting：光刃跟随 + 引力场 + 时间光珠拖拽 + 生物荧光涟漪 + 双击相位展开
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const hitPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const sliceHitPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const tmpPt = new THREE.Vector3();
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      if (state.immersion > 0.05 || state.targetImmersion > 0) {
+        if (state.isDraggingFp) {
+          const dx = e.clientX - state.lastPointer.x;
+          const dy = e.clientY - state.lastPointer.y;
+          state.lastPointer = { x: e.clientX, y: e.clientY };
+          state.fpYaw -= dx * 0.0042;
+          state.fpPitch = THREE.MathUtils.clamp(state.fpPitch - dy * 0.0035, -0.45, 0.65);
+        }
+        return;
+      }
+
+      raycaster.setFromCamera(ndc, camera);
+
+      if (state.isDraggingOrb) {
+        if (raycaster.ray.intersectPlane(hitPlane, tmpPt)) {
+          const ang = Math.atan2(tmpPt.z, tmpPt.x);
+          const norm = THREE.MathUtils.clamp((ang + Math.PI) / (Math.PI * 2), 0, 1);
+          setTargetYear(1920 + norm * 160);
+        }
+        return;
+      }
+
+      // 引力场焦点更新
+      if (raycaster.ray.intersectPlane(sliceHitPlane, tmpPt)) {
+        const dist = tmpPt.length();
+        if (dist < 0.30) {
+          state.gravityOn = 1.0;
+          state.gravityPos.set(tmpPt.x, 0.03, tmpPt.z);
+          if (state.slicerAutoFollow) {
+            state.targetSlicerZ = THREE.MathUtils.clamp(tmpPt.z, -0.135, 0.135);
+            slicerSlider.value = state.targetSlicerZ.toFixed(3);
+            slicerVal.textContent = `${state.targetSlicerZ >= 0 ? '+' : ''}${state.targetSlicerZ.toFixed(2)}m`;
+          }
+        } else {
+          state.gravityOn = 0.0;
+        }
+      }
+
+      // Hover 风格 A 磨砂生命体
+      if (state.style === 'A') {
+        const bioHits = raycaster.intersectObjects([silPenguin, silBear], true);
+        state.hoveredBio = bioHits.length > 0 ? (bioHits[0].object.parent === silPenguin ? 'penguin' : 'bear') : null;
+      } else {
+        state.hoveredBio = null;
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (state.immersion > 0.05 || state.targetImmersion > 0) {
+        state.isDraggingFp = true;
+        state.lastPointer = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      raycaster.setFromCamera(ndc, camera);
+      const orbHits = raycaster.intersectObject(timeOrb, false);
+      if (orbHits.length > 0) {
+        state.isDraggingOrb = true;
+        controls.enabled = false;
+        return;
+      }
+      // 风格 B 点击液态水银唤醒生物荧光浮游微粒
+      if (state.style === 'B') {
+        const wHits = raycaster.intersectObject(waterMeshB, false);
+        if (wHits.length > 0) {
+          const pt = wHits[0].point;
+          state.ripples.push({ x: pt.x, z: pt.z, age: 0, strength: 1.0 });
+          if (state.ripples.length > 4) state.ripples.shift();
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerup', () => {
+      state.isDraggingFp = false;
+      if (state.isDraggingOrb) {
+        state.isDraggingOrb = false;
+        controls.enabled = true;
+      }
+    });
+
+    renderer.domElement.addEventListener('dblclick', () => {
+      setTargetImmersion(state.targetImmersion > 0 ? 0.0 : 0.60);
+    });
+
+    renderer.domElement.addEventListener('wheel', (e) => {
+      if (state.targetImmersion > 0 || state.immersion > 0.02) {
+        e.preventDefault();
+        setTargetImmersion(state.targetImmersion - e.deltaY * 0.0006);
+      }
+    }, { passive: false });
+
+    // =========================================================================
+    // 8. 60 FPS 主循环
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const FP_EYE_POS = new THREE.Vector3(0, 1.55, 2.2);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      SHARED.uTime.value += dt;
+      const t = SHARED.uTime.value;
+
+      // 平滑阻尼参数
+      state.year = THREE.MathUtils.lerp(state.year, state.targetYear, 1 - Math.exp(-dt * 6.0));
+      SHARED.uClimate.value = (state.year - 1920) / 160;
+
+      state.slicerZ = THREE.MathUtils.lerp(state.slicerZ, state.targetSlicerZ, 1 - Math.exp(-dt * 10.0));
+      SHARED.uSlicerZ.value = state.slicerZ;
+      slicerPlane.position.z = state.slicerZ;
+
+      const orbAngle = SHARED.uClimate.value * Math.PI * 2 - Math.PI;
+      timeOrb.position.set(Math.cos(orbAngle) * ORBIT_RADIUS, 0, Math.sin(orbAngle) * ORBIT_RADIUS);
+
+      // 生物荧光涟漪更新
+      const rUniform = SHARED.uRipples.value;
+      for (let i = state.ripples.length - 1; i >= 0; i--) {
+        state.ripples[i].age += dt;
+        if (state.ripples[i].age > 1.8) state.ripples.splice(i, 1);
+      }
+      for (let i = 0; i < 4; i++) {
+        if (i < state.ripples.length) {
+          const r = state.ripples[i];
+          rUniform[i].set(r.x, r.z, r.age, r.strength);
+        } else {
+          rUniform[i].set(0, 0, -1, 0);
+        }
+      }
+
+      // 风格 A 磨砂生命体 Hover 脉动
+      silPenguin.userData.mat.uniforms.uHover.value = THREE.MathUtils.lerp(
+        silPenguin.userData.mat.uniforms.uHover.value,
+        state.hoveredBio === 'penguin' ? 1.0 : 0.0,
+        dt * 8.0
+      );
+      silBear.userData.mat.uniforms.uHover.value = THREE.MathUtils.lerp(
+        silBear.userData.mat.uniforms.uHover.value,
+        state.hoveredBio === 'bear' ? 1.0 : 0.0,
+        dt * 8.0
+      );
+
+      // I3. 引力场 600 极光粒子更新
+      dustMat.uniforms.uGravityPos.value.copy(state.gravityPos);
+      dustMat.uniforms.uGravityOn.value = THREE.MathUtils.lerp(dustMat.uniforms.uGravityOn.value, state.gravityOn, dt * 6.0);
+      const dAttr = dustGeo.attributes.position;
+      for (let i = 0; i < DUST_COUNT; i++) {
+        const ix = i * 3;
+        let x = dustPos[ix], y = dustPos[ix + 1], z = dustPos[ix + 2];
+        const bx = dustBase[ix], by = dustBase[ix + 1], bz = dustBase[ix + 2];
+        const rx = bx * Math.cos(t * 0.15) - bz * Math.sin(t * 0.15);
+        const rz = bx * Math.sin(t * 0.15) + bz * Math.cos(t * 0.15);
+        const ry = by + Math.sin(t * 1.1 + i * 0.3) * 0.012;
+
+        let tx = rx, ty = ry, tz = rz;
+        if (state.gravityOn > 0.5) {
+          const dx = state.gravityPos.x - x;
+          const dy = state.gravityPos.y - y;
+          const dz = state.gravityPos.z - z;
+          const dist = Math.hypot(dx, dy, dz);
+          if (dist < 0.14) {
+            const pull = (1.0 - dist / 0.14) * 0.72;
+            tx = THREE.MathUtils.lerp(rx, state.gravityPos.x - dz * 0.35, pull);
+            ty = THREE.MathUtils.lerp(ry, state.gravityPos.y, pull);
+            tz = THREE.MathUtils.lerp(rz, state.gravityPos.z + dx * 0.35, pull);
+          }
+        }
+        x = THREE.MathUtils.lerp(x, tx, dt * 4.5);
+        y = THREE.MathUtils.lerp(y, ty, dt * 4.5);
+        z = THREE.MathUtils.lerp(z, tz, dt * 4.5);
+        dustPos[ix] = x; dustPos[ix + 1] = y; dustPos[ix + 2] = z;
+      }
+      dAttr.needsUpdate = true;
+
+      // I4. 空间相位拓扑波纹
+      if (state.phaseWaveAge >= 0) {
+        state.phaseWaveAge += dt;
+        const p = state.phaseWaveAge / 1.1;
+        if (p >= 1.0) {
+          state.phaseWaveAge = -1;
+          phaseWaveRing.material.opacity = 0;
+        } else {
+          phaseWaveRing.scale.setScalar(1.0 + p * 18.0);
+          phaseWaveRing.material.opacity = (1.0 - p) * 0.85;
+        }
+      }
+
+      // 渐进式混合现实插值
+      const immDiff = state.targetImmersion - state.immersion;
+      if (Math.abs(immDiff) < 0.0005) state.immersion = state.targetImmersion;
+      else state.immersion = THREE.MathUtils.lerp(state.immersion, state.targetImmersion, 1 - Math.exp(-dt * 4.5));
+
+      const imm = state.immersion;
+      SHARED.uImmersion.value = imm;
+      SHARED.uCamPos.value.copy(camera.position);
+      roomDimUniform.value = state.style === 'B' && imm < 0.15 ? 0.42 : 1.0;
+
+      immersiveGroup.visible = imm > 0.015;
+      const camBlend = THREE.MathUtils.smoothstep(imm, 0.0, 0.28);
+      dioramaRoot.visible = camBlend < 0.96;
+
+      if (imm <= 0.002 && state.targetImmersion === 0) {
+        if (!controls.enabled && !state.isDraggingOrb) {
+          controls.enabled = true;
+          controls.target.copy(state.savedTarget);
+        }
+        dioramaRoot.scale.setScalar(1.0);
+        dioramaRoot.position.y = 0;
+        if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); }
+        controls.update();
+      } else {
+        dioramaRoot.scale.setScalar(1.0 + camBlend * 0.35);
+        dioramaRoot.position.y = -camBlend * 0.14;
+        camera.position.lerpVectors(state.savedCamPos, FP_EYE_POS, camBlend);
+        const fpLook = new THREE.Vector3(
+          FP_EYE_POS.x + Math.sin(state.fpYaw) * 20,
+          FP_EYE_POS.y + Math.sin(state.fpPitch) * 20,
+          FP_EYE_POS.z - Math.cos(state.fpYaw) * 20
+        );
+        camera.lookAt(new THREE.Vector3().lerpVectors(state.savedTarget, fpLook, camBlend));
+        const targetFov = THREE.MathUtils.lerp(40, 52, camBlend);
+        if (Math.abs(camera.fov - targetFov) > 0.05) { camera.fov = targetFov; camera.updateProjectionMatrix(); }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

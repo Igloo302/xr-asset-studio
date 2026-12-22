@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 2,
+  "collections": [
+    {
+      "id": "col_retro",
+      "name": "复古桌面系列",
+      "color": "#4cc9f0",
+      "description": "水果电视、打字机等复古微缩摆件"
+    },
+    {
+      "id": "col_iceberg",
+      "name": "浮岛微缩世界",
+      "color": "#43d9a2",
+      "description": "吉卜力水粉与定格微缩池塘浮岛"
+    },
+    {
+      "id": "col_lab",
+      "name": "LookDev 对照实验",
+      "color": "#f5b841",
+      "description": "不同 AI/DCC 管线生成的对照资产"
+    },
+    {
+      "id": "col_mxhejsuk",
+      "name": "Habitat",
+      "color": "#4cc9f0",
+      "description": ""
+    }
+  ],
+  "assets": {
+    "preview/assets/props/blender_typewriter.glb": {
+      "displayName": "Blender 程序化机械打字机",
+      "description": "Blender 校准版复古机械打字机，用于与 Tripo 版本对照 LookDev 质感。",
+      "status": "preview_only",
+      "assetType": "hero_prop",
+      "canonicalName": "prop_blender_typewriter.glb",
+      "pipelineStage": "lookdev",
+      "sourcePipeline": "blender_mcp",
+      "collections": [
+        "col_retro",
+        "col_lab"
+      ],
+      "rating": 4,
+      "colorMood": "mint-studio",
+      "styleTags": [
+        "blender-mcp",
+        "typewriter",
+        "lookdev"
+      ],
+      "preferredPreset": "golden",
+      "thumbnailUrl": "./thumbnails/thumb-models_blender_typewriter_glb.png"
+    },
+    "models/fruit_tv_room.glb": {
+      "displayName": "水果电视微缩窗主模型",
+      "description": "水果电视微缩房间摆件（含沙发、电视柜与复古小摆设），已接入 bundle_fruit_tv_portal 传送门摆件包。",
+      "status": "in_app",
+      "assetType": "diorama",
+      "canonicalName": "dio_fruit_tv_room.glb",
+      "pipelineStage": "in_app",
+      "sourcePipeline": "manual_dcc",
+      "collections": [
+        "col_retro"
+      ],
+      "rating": 5,
+      "colorMood": "warm-retro",
+      "styleTags": [
+        "portal-diorama",
+        "pbr",
+        "hero-prop"
+      ],
+      "preferredPreset": "golden",
+      "linkedBundleId": "bundle_fruit_tv_portal",
+      "notes": "建议在 PORTAL_DIORAMA 中搭配 xr.anim.unlit_alive 与空间音频。",
+      "thumbnailUrl": "./thumbnails/thumb-models_fruit_tv_room_glb.png"
+    },
+    "models/spike_pond_diorama.glb": {
+      "displayName": "微缩池塘小跑车浮岛",
+      "description": "吉卜力水粉 × 法式定格微缩池塘与复古敞篷小跑车，用于 ShowcaseDioramaPacks PondDioramaPack。",
+      "status": "in_app",
+      "assetType": "diorama",
+      "canonicalName": "dio_spike_pond.glb",
+      "pipelineStage": "in_app",
+      "sourcePipeline": "blender_mcp",
+      "collections": [
+        "col_iceberg"
+      ],
+      "rating": 5,
+      "colorMood": "ghibli-pastel",
+      "styleTags": [
+        "ghibli-painterly",
+        "diorama",
+        "hero-prop"
+      ],
+      "preferredPreset": "golden",
+      "notes": "原生跨度约 8.78m，接入传送门需缩放至 boundsX=0.30, boundsY=0.24, boundsZ=0.30。",
+      "thumbnailUrl": "./thumbnails/thumb-models_spike_pond_diorama_glb.png"
+    },
+    "models/rodin_car.glb": {
+      "displayName": "Rodin 复古敞篷小跑车",
+      "description": "Rodin AI 3D 生成并经 Blender 校准的微缩敞篷小车资产。",
+      "status": "in_app",
+      "assetType": "hero_prop",
+      "canonicalName": "prop_rodin_car.glb",
+      "pipelineStage": "in_app",
+      "sourcePipeline": "ai_rodin",
+      "collections": [
+        "col_retro",
+        "col_lab"
+      ],
+      "rating": 4,
+      "colorMood": "warm-retro",
+      "styleTags": [
+        "rodin-ai3d",
+        "vehicle",
+        "standalone"
+      ],
+      "preferredPreset": "daylight",
+      "thumbnailUrl": "./thumbnails/thumb-models_rodin_car_glb.png"
+    },
+    "models/tripo_typewriter.glb": {
+      "displayName": "Tripo 薄荷机械打字机 (OLIVIA 44)",
+      "description": "法式定格手作薄荷绿机械打字机，用于 ShowcaseDioramaPacks TypewriterDioramaPack。",
+      "status": "in_app",
+      "assetType": "hero_prop",
+      "canonicalName": "prop_tripo_typewriter.glb",
+      "pipelineStage": "in_app",
+      "sourcePipeline": "ai_tripo",
+      "collections": [
+        "col_retro"
+      ],
+      "rating": 5,
+      "colorMood": "mint-studio",
+      "styleTags": [
+        "tripo-ai3d",
+        "typewriter",
+        "stop-motion"
+      ],
+      "preferredPreset": "golden",
+      "thumbnailUrl": "./thumbnails/thumb-models_tripo_typewriter_glb.png"
+    },
+    "models/glacier_bear_lighthouse.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_glacier_bear_lighthouse_glb.png"
+    },
+    "models/glacier_grand_scene.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_glacier_grand_scene_glb.png"
+    },
+    "models/voxel_glacier_diorama.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_voxel_glacier_diorama_glb.png"
+    },
+    "preview/assets/toon_glacier/toon_fullspace_bay/toon_aurora_sky_ribbons.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_toon_fullspace_bay_toon_aurora_sky_ribbons_glb.png"
+    },
+    "preview/assets/toon_glacier/toon_fullspace_bay/toon_center_floe.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_toon_fullspace_bay_toon_center_floe_glb.png"
+    },
+    "preview/assets/toon_glacier/toon_fullspace_bay/toon_cliff_waterfall_ring.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_toon_fullspace_bay_toon_cliff_waterfall_ring_glb.png"
+    },
+    "preview/assets/toon_glacier/toon_fullspace_bay/toon_outer_floe_pack.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_toon_fullspace_bay_toon_outer_floe_pack_glb.png"
+    },
+    "preview/assets/toon_glacier/toon_glacier_2026_melt.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_toon_glacier_2026_melt_glb.png"
+    },
+    "preview/assets/toon_glacier/toon_glacier_2080_archipelago.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_toon_glacier_2080_archipelago_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/architecture/lighthouse_striped.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_architecture_lighthouse_striped_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/architecture/rope_bridge.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_architecture_rope_bridge_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/architecture/wooden_cabin.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_architecture_wooden_cabin_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/architecture/wooden_dock.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_architecture_wooden_dock_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/characters_nature/arctic_pine_snowy.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_characters_nature_arctic_pine_snowy_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/characters_nature/baby_penguin.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_characters_nature_baby_penguin_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/characters_nature/polar_bear_cub.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_characters_nature_polar_bear_cub_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/fx/aurora_ribbon.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_fx_aurora_ribbon_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/fx/sparkle_star.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_fx_sparkle_star_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/fx/water_ripples_ring.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_fx_water_ripples_ring_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/fx/waterfall_stream.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_fx_waterfall_stream_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/props/lantern_post.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_props_lantern_post_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/props/mini_submarine.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_props_mini_submarine_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/props/rowboat_red.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_props_rowboat_red_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/props/sailboat_cream.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_props_sailboat_cream_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/props/sea_level_gauge.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_props_sea_level_gauge_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/props/supply_crate_stack.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_props_supply_crate_stack_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/props/weather_buoy.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_props_weather_buoy_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/terrain/floe_hero_platform.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_terrain_floe_hero_platform_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/terrain/floe_ice_cube.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_terrain_floe_ice_cube_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/terrain/floe_medium_a.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_terrain_floe_medium_a_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/terrain/floe_medium_b.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_terrain_floe_medium_b_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/terrain/glacier_cliff_tall.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_terrain_glacier_cliff_tall_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/terrain/glacier_cliff_wide.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_terrain_glacier_cliff_wide_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/terrain/glacier_ice_arch.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_terrain_glacier_ice_arch_glb.png"
+    },
+    "preview/assets/toon_glacier_kit/terrain/icicle_cluster.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_toon_glacier_kit_terrain_icicle_cluster_glb.png"
+    },
+    "models/toon_eco_alpine.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_alpine_glb.png"
+    },
+    "models/toon_eco_alpine_fullspace.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_alpine_fullspace_glb.png"
+    },
+    "models/toon_eco_amazon.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_amazon_glb.png"
+    },
+    "models/toon_eco_amazon_fullspace.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_amazon_fullspace_glb.png"
+    },
+    "models/toon_eco_beach.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_beach_glb.png"
+    },
+    "models/toon_eco_beach_fullspace.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_beach_fullspace_glb.png"
+    },
+    "models/toon_eco_polar.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_polar_glb.png"
+    },
+    "models/toon_eco_polar_fullspace.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_polar_fullspace_glb.png"
+    },
+    "models/toon_eco_savanna.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_savanna_glb.png"
+    },
+    "models/toon_eco_savanna_fullspace.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_savanna_fullspace_glb.png"
+    },
+    "models/toon_eco_valley.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_valley_glb.png"
+    },
+    "models/toon_eco_valley_fullspace.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_toon_eco_valley_fullspace_glb.png"
+    },
+    "models/habitat_alpine.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_alpine_glb.png"
+    },
+    "models/habitat_coralcove.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_coralcove_glb.png"
+    },
+    "models/habitat_glacier.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_glacier_glb.png"
+    },
+    "models/habitat_rainforest.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_rainforest_glb.png"
+    },
+    "models/habitat_savanna.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_savanna_glb.png"
+    },
+    "models/habitat_watermill.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_watermill_glb.png"
+    },
+    "models/habitat_moon.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_moon_glb.png"
+    },
+    "models/habitat_alpine_fullspace_surround.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_alpine_fullspace_surround_glb.png"
+    },
+    "models/habitat_coralcove_fullspace_surround.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_coralcove_fullspace_surround_glb.png"
+    },
+    "models/habitat_rainforest_fullspace_surround.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_rainforest_fullspace_surround_glb.png"
+    },
+    "models/habitat_savanna_fullspace_surround.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_savanna_fullspace_surround_glb.png"
+    },
+    "models/habitat_watermill_fullspace_surround.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_watermill_fullspace_surround_glb.png"
+    },
+    "preview/assets/habitat_glowworm_grotto.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_habitat_glowworm_grotto_glb.png"
+    }
+  }
+}

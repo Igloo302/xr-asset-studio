@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ObjectionXR · 科考蓝图 / LiDAR 点云全息监测仪</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #03080e;
+      font-family: "SF Mono", "JetBrains Mono", "Fira Code", -apple-system, BlinkMacSystemFont, "PingFang SC", monospace;
+      color: #d6f4ff;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(12, 46, 72, 0.42) 0%, rgba(4, 12, 22, 0.88) 55%, #02060b 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Top-left scientific telemetry badge */
+    .hud-top-left {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .badge-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 4px;
+      background: rgba(4, 14, 24, 0.72);
+      border: 1px solid rgba(75, 232, 255, 0.28);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8ceeff;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #4be8ff;
+      box-shadow: 0 0 8px #4be8ff;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .pulse-dot.gold {
+      background: #ffb84d;
+      box-shadow: 0 0 8px #ffb84d;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .telemetry-sub {
+      font-size: 10px;
+      color: rgba(152, 214, 235, 0.72);
+      letter-spacing: 0.06em;
+      padding-left: 2px;
+    }
+
+    /* Top-center view switcher */
+    .view-switcher {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 6px;
+      background: rgba(4, 14, 24, 0.78);
+      border: 1px solid rgba(75, 232, 255, 0.26);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 30;
+    }
+
+    .view-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(180, 230, 245, 0.72);
+      font-family: inherit;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .view-btn:hover {
+      color: #ffffff;
+      background: rgba(75, 232, 255, 0.1);
+    }
+
+    .view-btn.active {
+      background: rgba(75, 232, 255, 0.18);
+      border-color: rgba(75, 232, 255, 0.55);
+      color: #8ef5ff;
+      box-shadow: 0 0 12px rgba(75, 232, 255, 0.18);
+    }
+
+    /* Bottom-left minimal readout */
+    .hud-bottom-left {
+      position: fixed;
+      bottom: 18px;
+      left: 20px;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 10px;
+      color: rgba(145, 210, 232, 0.68);
+      letter-spacing: 0.06em;
+    }
+
+    .hud-bottom-left span.gold {
+      color: #ffca70;
+    }
+
+    /* Bottom-right compact parameter drawer */
+    .control-panel {
+      position: fixed;
+      bottom: 18px;
+      right: 20px;
+      width: 248px;
+      padding: 12px 14px;
+      border-radius: 6px;
+      background: rgba(4, 14, 24, 0.78);
+      border: 1px solid rgba(75, 232, 255, 0.24);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      color: #7ee8ff;
+      border-bottom: 1px solid rgba(75, 232, 255, 0.16);
+      padding-bottom: 6px;
+    }
+
+    .ctrl-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: rgba(188, 232, 246, 0.78);
+    }
+
+    .ctrl-label .val {
+      color: #ffca70;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      background: rgba(75, 232, 255, 0.22);
+      border-radius: 2px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #4be8ff;
+      box-shadow: 0 0 8px rgba(75, 232, 255, 0.8);
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .mini-btn {
+      flex: 1;
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      border-radius: 4px;
+      border: 1px solid rgba(75, 232, 255, 0.28);
+      background: rgba(75, 232, 255, 0.08);
+      color: #b4f0ff;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .mini-btn:hover {
+      background: rgba(75, 232, 255, 0.18);
+    }
+
+    .mini-btn.active {
+      border-color: rgba(255, 184, 77, 0.65);
+      background: rgba(255, 184, 77, 0.16);
+      color: #ffd588;
+    }
+
+    /* Corner HUD brackets */
+    .corner-bracket {
+      position: fixed;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      z-index: 15;
+      border-color: rgba(75, 232, 255, 0.35);
+      border-style: solid;
+    }
+    .cb-tl { top: 10px; left: 10px; border-width: 1px 0 0 1px; }
+    .cb-tr { top: 10px; right: 10px; border-width: 1px 1px 0 0; }
+    .cb-bl { bottom: 10px; left: 10px; border-width: 0 0 1px 1px; }
+    .cb-br { bottom: 10px; right: 10px; border-width: 0 1px 1px 0; }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="corner-bracket cb-tl"></div>
+  <div class="corner-bracket cb-tr"></div>
+  <div class="corner-bracket cb-bl"></div>
+  <div class="corner-bracket cb-br"></div>
+
+  <div class="hud-top-left">
+    <div class="badge-row">
+      <span class="pulse-dot"></span>
+      <span>ARCTIC LIDAR HOLOGRAM · 78°55'N 11°56'E</span>
+    </div>
+    <div class="telemetry-sub" id="stats-line">
+      PTS: 138,400 · CONTOURS: 32 LVL · FOCUS: WARM-GOLD SECTOR B2
+    </div>
+  </div>
+
+  <div class="view-switcher">
+    <button class="view-btn active" data-view="tabletop">全息沙盘 · 灯塔岛</button>
+    <button class="view-btn" data-view="fjord">峡湾实测 · 近距视角</button>
+    <button class="view-btn" data-view="blueprint">正交蓝图 · 俯视等高</button>
+  </div>
+
+  <div class="hud-bottom-left">
+    <div>ELEVATION DATUM: <span class="gold">+214.6m / -128.0m SUB-KEEL</span></div>
+    <div>SCANNER: <span class="gold">DUAL-BAND 905nm + THERMAL ANOMALY RING</span></div>
+  </div>
+
+  <div class="control-panel">
+    <div class="panel-header">
+      <span>LIDAR TELEMETRY CTRL</span>
+      <span style="color:#ffb84d;">● LIVE</span>
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label"><span>暖金扫描半径</span><span class="val" id="val-focus">1.15 m</span></div>
+      <input type="range" id="ctrl-focus" min="0.4" max="2.6" step="0.05" value="1.15" />
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label"><span>点阵辉光强度</span><span class="val" id="val-bloom">0.48</span></div>
+      <input type="range" id="ctrl-bloom" min="0.1" max="1.4" step="0.05" value="0.48" />
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label"><span>点云采样尺寸</span><span class="val" id="val-ptsize">1.00x</span></div>
+      <input type="range" id="ctrl-ptsize" min="0.5" max="1.8" step="0.05" value="1.0" />
+    </div>
+    <div class="toggle-row">
+      <button class="mini-btn active" id="btn-autorotate">自动巡航</button>
+      <button class="mini-btn active" id="btn-contours">等高线框</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    // -------------------------------------------------------------------------
+    // 1. Deterministic PRNG & Value Noise for Arctic Terrain
+    // -------------------------------------------------------------------------
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const rand = mulberry32(20261204);
+
+    function hash2(ix, iz) {
+      let n = Math.imul(ix, 374761393) + Math.imul(iz, 668265263);
+      n = (n ^ (n >> 13)) * 1274126177;
+      return ((n ^ (n >> 16)) >>> 0) / 4294967296;
+    }
+
+    function noise2(x, z) {
+      const ix = Math.floor(x);
+      const iz = Math.floor(z);
+      const fx = x - ix;
+      const fz = z - iz;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uz = fz * fz * (3 - 2 * fz);
+      const a = hash2(ix, iz);
+      const b = hash2(ix + 1, iz);
+      const c = hash2(ix, iz + 1);
+      const d = hash2(ix + 1, iz + 1);
+      return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+    }
+
+    function fbm(x, z, octaves = 5) {
+      let val = 0;
+      let amp = 0.5;
+      let freq = 1.0;
+      for (let i = 0; i < octaves; i++) {
+        val += amp * noise2(x * freq, z * freq);
+        freq *= 2.04;
+        amp *= 0.49;
+      }
+      return val;
+    }
+
+    function ridgedFbm(x, z, octaves = 5) {
+      let val = 0;
+      let amp = 0.55;
+      let freq = 1.0;
+      let weight = 1.0;
+      for (let i = 0; i < octaves; i++) {
+        let n = 1.0 - Math.abs(noise2(x * freq, z * freq) * 2.0 - 1.0);
+        n = n * n * weight;
+        weight = Math.min(1.0, Math.max(0.0, n * 1.6));
+        val += n * amp;
+        freq *= 2.12;
+        amp *= 0.48;
+      }
+      return val;
+    }
+
+    // Focus zone center: Lighthouse Hill
+    const FOCUS_CENTER = new THREE.Vector3(0.72, 0.92, -0.18);
+
+    // Arctic Island Heightfield: returns elevation y in [-0.2, +2.05]
+    // Footprint roughly within radius 3.4, with a steep alpine ridge on the left,
+    // a coastal lighthouse hill on the right-center, and a sheer cliff on the far right.
+    function sampleIslandHeight(x, z) {
+      // Elliptical island mask
+      const nx = x / 3.35;
+      const nz = z / 2.45;
+      const radial = Math.sqrt(nx * nx + nz * nz);
+      const coastWarp = (fbm(x * 0.65 + 4.1, z * 0.65 - 2.3, 4) - 0.5) * 0.34;
+      const mask = 1.0 - THREE.MathUtils.smoothstep(radial + coastWarp, 0.58, 1.02);
+      if (mask <= 0.001) return -0.15;
+
+      // Left alpine peak complex (-1.45, -0.35) - sharp craggy ridge
+      const dx1 = x + 1.42;
+      const dz1 = z + 0.30;
+      const peak1Base = Math.exp(-(dx1 * dx1 * 0.62 + dz1 * dz1 * 0.92)) * 1.45;
+      const crag = ridgedFbm(x * 1.95 + 6.4, z * 1.95 - 1.8, 6) * 0.92 * Math.exp(-(dx1 * dx1 * 0.38 + dz1 * dz1 * 0.55));
+      const peak1 = peak1Base + crag;
+
+      // Secondary back ridge (-0.45, -0.95)
+      const dx2 = x + 0.35;
+      const dz2 = z + 0.85;
+      const ridge2 = Math.exp(-(dx2 * dx2 * 0.45 + dz2 * dz2 * 1.35)) * 0.92;
+
+      // Lighthouse coastal dome (0.72, -0.18) - smooth terraced hill
+      const dx3 = x - FOCUS_CENTER.x;
+      const dz3 = z - FOCUS_CENTER.z;
+      const hill3 = Math.exp(-(dx3 * dx3 * 1.28 + dz3 * dz3 * 1.38)) * 0.92;
+
+      // Far-right cliff plateau (2.25, 0.1) for waterfall drop-off
+      const dx4 = x - 2.15;
+      const dz4 = z - 0.05;
+      const cliff4 = Math.exp(-(dx4 * dx4 * 0.72 + dz4 * dz4 * 1.15)) * 0.78;
+
+      // Front-right terraced promontory (1.45, 0.85)
+      const dx5 = x - 1.35;
+      const dz5 = z - 0.82;
+      const prom5 = Math.exp(-(dx5 * dx5 * 1.3 + dz5 * dz5 * 1.6)) * 0.42;
+
+      // Ridged detail on mountain, smoother on lighthouse dome
+      const ridgeDetail = ridgedFbm(x * 1.25 + 10.2, z * 1.25 + 3.7, 5) * 0.62;
+      const microDetail = (fbm(x * 3.1, z * 3.1, 3) - 0.5) * 0.14;
+
+      const mountainWeight = THREE.MathUtils.smoothstep(-x, -0.2, 1.5);
+      let h =
+        (peak1 + ridge2 + cliff4 + prom5) +
+        ridgeDetail * (0.28 + 0.72 * mountainWeight) * mask +
+        microDetail * mask;
+
+      // Blend in smooth lighthouse dome so the top is clean for the lighthouse & cabin
+      h = Math.max(h, hill3 + 0.08 * microDetail);
+
+      // Front-left bay carve-out for floating ice floes
+      const bayDx = x + 0.95;
+      const bayDz = z - 1.12;
+      const bayCarve = Math.exp(-(bayDx * bayDx * 0.48 + bayDz * bayDz * 1.1)) * 0.95;
+      h -= bayCarve;
+
+      // Terracing micro-steps for subtle strata feel
+      h = h * mask;
+      if (h < 0.01) return -0.12;
+      return h;
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Renderer, Scene, Camera, Post-Processing (UnrealBloomPass)
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x03080e);
+    scene.fog = new THREE.FogExp2(0x03080e, 0.042);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0.25, 2.85, 7.85);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.target.set(0.0, 0.12, 0.0);
+    controls.minDistance = 2.4;
+    controls.maxDistance = 14.0;
+    controls.maxPolarAngle = Math.PI * 0.56;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.42;
+
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.48, // strength
+      0.32, // radius
+      0.58  // threshold
+    );
+    composer.addPass(bloomPass);
+
+    // Subtle lighting for the dark metallic pedestal base
+    const ambientLight = new THREE.AmbientLight(0x26485e, 1.8);
+    scene.add(ambientLight);
+    const keyLight = new THREE.DirectionalLight(0x88ebff, 2.6);
+    keyLight.position.set(3, 6, 4);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0xffb84d, 1.4);
+    rimLight.position.set(-4, 3, -3);
+    scene.add(rimLight);
+
+    // Shared shader uniforms
+    const sharedUniforms = {
+      uTime: { value: 0 },
+      uFocusCenter: { value: FOCUS_CENTER.clone() },
+      uFocusRadius: { value: 1.15 },
+      uPointScale: { value: 1.0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+    };
+
+    // -------------------------------------------------------------------------
+    // 3. Dark Anodized Hologram Emitter Pedestal Base (Tabletop Reference)
+    // -------------------------------------------------------------------------
+    const pedestalGroup = new THREE.Group();
+    pedestalGroup.position.y = -1.42;
+    scene.add(pedestalGroup);
+
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: 0x0e141c,
+      metalness: 0.85,
+      roughness: 0.32
+    });
+    const innerPlateMat = new THREE.MeshStandardMaterial({
+      color: 0x080c12,
+      metalness: 0.72,
+      roughness: 0.48
+    });
+
+    const baseLower = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.75, 0.24, 96), metalMat);
+    baseLower.position.y = -0.12;
+    pedestalGroup.add(baseLower);
+
+    const baseUpper = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.38, 0.08, 96), innerPlateMat);
+    baseUpper.position.y = 0.04;
+    pedestalGroup.add(baseUpper);
+
+    // Subtle glowing emitter ring on pedestal
+    const emitterRingGeo = new THREE.RingGeometry(2.23, 2.255, 96);
+    emitterRingGeo.rotateX(-Math.PI / 2);
+    const emitterRingMat = new THREE.MeshBasicMaterial({
+      color: 0x35c9f0,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide
+    });
+    const emitterRing = new THREE.Mesh(emitterRingGeo, emitterRingMat);
+    emitterRing.position.y = 0.082;
+    pedestalGroup.add(emitterRing);
+
+    // -------------------------------------------------------------------------
+    // 4. High-Density LiDAR Point Cloud Shader Material
+    // -------------------------------------------------------------------------
+    const lidarVertexShader = /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uFocusCenter;
+      uniform float uFocusRadius;
+      uniform float uPointScale;
+      uniform float uPixelRatio;
+
+      attribute float aSize;
+      attribute float aSeed;
+      attribute float aKind; // 0: terrain, 1: keel, 2: lighthouse/structure, 3: floe
+
+      varying vec3 vColor;
+      varying float vAlpha;
+
+      void main() {
+        vec3 pos = position;
+
+        // Subtle holographic micro-shimmer on keel & water edges
+        if (aKind > 0.5 && aKind < 1.5) {
+          pos.y += sin(uTime * 1.4 + aSeed * 18.0) * 0.008;
+        }
+
+        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+
+        // Distance to warm-gold focus zone (cylindrical + vertical weighting)
+        float distXZ = length(pos.xz - uFocusCenter.xz);
+        float distY = abs(pos.y - uFocusCenter.y);
+        float focusMix = 1.0 - smoothstep(uFocusRadius * 0.42, uFocusRadius, distXZ);
+        focusMix *= 1.0 - smoothstep(0.65, 1.45, distY);
+
+        // Moving LiDAR scan wave
+        float scanWave = sin(pos.y * 10.0 - uTime * 2.6 + pos.x * 1.5);
+        float scanPulse = smoothstep(0.82, 1.0, scanWave) * 0.32;
+
+        // Base cyan/ice-blue holographic palette
+        vec3 deepTeal = vec3(0.08, 0.48, 0.72);
+        vec3 brightCyan = vec3(0.28, 0.90, 1.00);
+        vec3 crestWhite = vec3(0.78, 0.98, 1.00);
+
+        float elevT = clamp((pos.y + 0.1) / 1.8, 0.0, 1.0);
+        vec3 baseColor = mix(deepTeal, brightCyan, smoothstep(0.0, 0.55, elevT));
+        baseColor = mix(baseColor, crestWhite, smoothstep(0.65, 1.0, elevT) * 0.65);
+
+        if (aKind > 0.5 && aKind < 1.5) {
+          // Underwater keel: deeper cerulean-cyan
+          float keelT = clamp((-pos.y) / 1.35, 0.0, 1.0);
+          baseColor = mix(vec3(0.22, 0.82, 0.96), vec3(0.08, 0.36, 0.62), keelT);
+        }
+
+        // Warm gold focus palette
+        vec3 warmGold = vec3(1.00, 0.74, 0.30);
+        vec3 hotGold = vec3(1.00, 0.91, 0.58);
+        vec3 goldColor = mix(warmGold, hotGold, smoothstep(0.3, 1.0, focusMix) * 0.65);
+
+        vColor = mix(baseColor, goldColor, focusMix);
+        vColor += vec3(0.25, 0.75, 0.95) * scanPulse * (1.0 - focusMix * 0.6);
+
+        // Structure (lighthouse) gets extra crisp brightness without blowing out
+        if (aKind > 1.5 && aKind < 2.5) {
+          vColor = mix(vec3(0.65, 0.92, 1.0), vec3(1.0, 0.86, 0.52), 0.72);
+        }
+
+        float twinkle = 0.82 + 0.18 * sin(uTime * 3.1 + aSeed * 40.0);
+        vAlpha = twinkle * (0.64 + 0.22 * focusMix);
+        if (aKind > 1.5 && aKind < 2.5) {
+          vAlpha = 0.58;
+        }
+        if (aKind > 0.5 && aKind < 1.5) {
+          float keelFade = 1.0 - smoothstep(0.55, 1.32, -pos.y);
+          vAlpha *= (0.35 + 0.65 * keelFade);
+        }
+
+        float size = aSize * uPointScale * uPixelRatio * (1.0 + 0.25 * focusMix + 0.2 * scanPulse);
+        gl_PointSize = clamp(size * (7.2 / max(1.0, -mvPosition.z)), 1.0, 18.0);
+      }
+    `;
+
+    const lidarFragmentShader = /* glsl */ `
+      varying vec3 vColor;
+      varying float vAlpha;
+
+      void main() {
+        vec2 uv = gl_PointCoord - vec2(0.5);
+        float d = length(uv);
+        if (d > 0.5) discard;
+
+        // Crisp glowing core + soft halo
+        float core = smoothstep(0.5, 0.06, d);
+        float hot = smoothstep(0.24, 0.0, d);
+        vec3 col = vColor * (0.85 + 0.75 * hot);
+        gl_FragColor = vec4(col, core * vAlpha);
+      }
+    `;
+
+    const lidarPointMat = new THREE.ShaderMaterial({
+      uniforms: sharedUniforms,
+      vertexShader: lidarVertexShader,
+      fragmentShader: lidarFragmentShader,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    // -------------------------------------------------------------------------
+    // 5. Generate High-Density Stratified LiDAR Point Cloud + Underwater Keel
+    // -------------------------------------------------------------------------
+    const positions = [];
+    const sizes = [];
+    const seeds = [];
+    const kinds = [];
+
+    function pushPoint(x, y, z, size, kind) {
+      positions.push(x, y, z);
+      sizes.push(size);
+      seeds.push(rand());
+      kinds.push(kind);
+    }
+
+    // 5a. Stratified scan-row sampling across the island (creates authentic LiDAR scan bands)
+    const gridCols = 320;
+    const gridRows = 240;
+    const spanX = 6.9;
+    const spanZ = 5.1;
+
+    for (let iz = 0; iz < gridRows; iz++) {
+      const zBase = -spanZ * 0.5 + (iz / (gridRows - 1)) * spanZ;
+      for (let ix = 0; ix < gridCols; ix++) {
+        const xBase = -spanX * 0.5 + (ix / (gridCols - 1)) * spanX;
+        const x = xBase + (rand() - 0.5) * 0.016;
+        const z = zBase + (rand() - 0.5) * 0.016;
+        const y = sampleIslandHeight(x, z);
+        if (y > 0.0) {
+          // Estimate local slope to boost point density on steep cliffs
+          const hx = sampleIslandHeight(x + 0.04, z);
+          const hz = sampleIslandHeight(x, z + 0.04);
+          const slope = Math.hypot(hx - y, hz - y) / 0.04;
+          const ptSize = 1.15 + Math.min(1.1, slope * 0.35) + rand() * 0.55;
+          pushPoint(x, y, z, ptSize, 0.0);
+
+          // Extra cliff-face vertical fill points so steep walls look dense & luminous
+          if (slope > 0.75 && rand() < 0.75) {
+            const drop = rand() * Math.min(0.18, y);
+            pushPoint(x + (rand() - 0.5) * 0.02, y - drop, z + (rand() - 0.5) * 0.02, 1.25, 0.0);
+          }
+        }
+      }
+    }
+
+    // 5b. Submerged Underwater Keel (Point Cloud tapering down to pedestal)
+    const keelCount = 24000;
+    for (let i = 0; i < keelCount; i++) {
+      const t = Math.pow(rand(), 0.78); // 0 at water, 1 at bottom tip
+      const depth = -t * 1.32;
+      const angle = rand() * Math.PI * 2;
+      const maxR = (1.0 - t * 0.88) * 2.55;
+      const rNoise = 0.72 + 0.38 * ridgedFbm(Math.cos(angle) * 2.1 + t * 2.5, Math.sin(angle) * 2.1, 3);
+      const r = maxR * rNoise * (0.45 + 0.55 * Math.pow(rand(), 0.35));
+      const x = Math.cos(angle) * r * 1.18 - 0.15 * (1.0 - t);
+      const z = Math.sin(angle) * r * 0.85;
+      pushPoint(x, depth, z, 0.95 + rand() * 0.75, 1.0);
+    }
+
+    // 5c. Lighthouse & Polar Research Cabin (Point Cloud + Wireframe) on Focus Hill
+    const lhBaseY = sampleIslandHeight(FOCUS_CENTER.x, FOCUS_CENTER.z);
+    const lhX = FOCUS_CENTER.x - 0.06;
+    const lhZ = FOCUS_CENTER.z - 0.02;
+
+    // Lighthouse tapered cylinder points
+    for (let i = 0; i < 1600; i++) {
+      const h = rand() * 0.52;
+      const rad = THREE.MathUtils.lerp(0.072, 0.044, h / 0.52);
+      const ang = rand() * Math.PI * 2;
+      pushPoint(lhX + Math.cos(ang) * rad, lhBaseY + h, lhZ + Math.sin(ang) * rad, 0.82, 2.0);
+    }
+    // Lighthouse lantern gallery + dome
+    for (let i = 0; i < 450; i++) {
+      const ang = rand() * Math.PI * 2;
+      const rad = 0.056 * (0.85 + 0.15 * rand());
+      const h = 0.52 + rand() * 0.09;
+      pushPoint(lhX + Math.cos(ang) * rad, lhBaseY + h, lhZ + Math.sin(ang) * rad, 0.92, 2.0);
+    }
+    // Research Cabin beside lighthouse
+    const cabX = lhX + 0.16;
+    const cabZ = lhZ + 0.07;
+    const cabBaseY = sampleIslandHeight(cabX, cabZ);
+    for (let i = 0; i < 900; i++) {
+      const u = (rand() - 0.5) * 0.16;
+      const v = (rand() - 0.5) * 0.11;
+      const face = Math.floor(rand() * 5);
+      let px = cabX + u, py = cabBaseY + rand() * 0.09, pz = cabZ + v;
+      if (face === 0) px = cabX - 0.08;
+      else if (face === 1) px = cabX + 0.08;
+      else if (face === 2) pz = cabZ - 0.055;
+      else if (face === 3) pz = cabZ + 0.055;
+      else {
+        // Pitched roof
+        py = cabBaseY + 0.09 + (0.055 - Math.abs(v)) * 0.9;
+      }
+      pushPoint(px, py, pz, 0.82, 2.0);
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. Floating Cracked Ice Floes (Foreground Left & Center)
+    // -------------------------------------------------------------------------
+    const floeSpecs = [
+      { cx: -2.05, cz: 1.18, rx: 0.72, rz: 0.42, rot: 0.15, sides: 7 },
+      { cx: -1.12, cz: 1.48, rx: 0.64, rz: 0.38, rot: -0.22, sides: 6 },
+      { cx: -0.18, cz: 1.55, rx: 0.58, rz: 0.36, rot: 0.12, sides: 7 },
+      { cx: 0.68,  cz: 1.42, rx: 0.52, rz: 0.31, rot: -0.18, sides: 6 },
+      { cx: -1.68, cz: 1.72, rx: 0.48, rz: 0.26, rot: 0.35, sides: 5 },
+      { cx: -2.65, cz: 0.72, rx: 0.46, rz: 0.28, rot: -0.4, sides: 6 },
+      { cx: 1.55,  cz: 1.28, rx: 0.45, rz: 0.25, rot: 0.25, sides: 6 }
+    ];
+
+    const floeEdgeVertices = [];
+    floeSpecs.forEach((spec, idx) => {
+      const pts = [];
+      for (let s = 0; s < spec.sides; s++) {
+        const a = (s / spec.sides) * Math.PI * 2 + spec.rot;
+        const rMod = 0.82 + 0.28 * hash2(s * 17 + idx * 31, idx * 13);
+        const px = spec.cx + Math.cos(a) * spec.rx * rMod;
+        const pz = spec.cz + Math.sin(a) * spec.rz * rMod;
+        pts.push(new THREE.Vector2(px, pz));
+      }
+
+      const topY = 0.035;
+      const botY = -0.055;
+
+      // Perimeter glowing edges + internal triangulation grid lines
+      for (let s = 0; s < pts.length; s++) {
+        const p1 = pts[s];
+        const p2 = pts[(s + 1) % pts.length];
+        // Top & bottom rim
+        floeEdgeVertices.push(p1.x, topY, p1.y, p2.x, topY, p2.y);
+        floeEdgeVertices.push(p1.x, botY, p1.y, p2.x, botY, p2.y);
+        // Vertical corner struts
+        floeEdgeVertices.push(p1.x, topY, p1.y, p1.x, botY, p1.y);
+        // Radial internal blueprint lines
+        floeEdgeVertices.push(spec.cx, topY, spec.cz, p1.x, topY, p1.y);
+      }
+
+      // High-density point scatter on top & rim of each ice floe
+      for (let k = 0; k < 1400; k++) {
+        const s = Math.floor(rand() * pts.length);
+        const p1 = pts[s];
+        const p2 = pts[(s + 1) % pts.length];
+        let u = rand();
+        let v = rand();
+        if (u + v > 1) { u = 1 - u; v = 1 - v; }
+        const px = spec.cx + u * (p1.x - spec.cx) + v * (p2.x - spec.cx);
+        const pz = spec.cz + u * (p1.y - spec.cz) + v * (p2.y - spec.cz);
+        const py = topY + (rand() - 0.5) * 0.014;
+        pushPoint(px, py, pz, 1.15 + rand() * 0.5, 3.0);
+      }
+    });
+
+    const totalPoints = positions.length / 3;
+    document.getElementById('stats-line').textContent =
+      `PTS: ${totalPoints.toLocaleString()} · CONTOURS: 32 LVL · FOCUS: WARM-GOLD SECTOR B2`;
+
+    const pointGeo = new THREE.BufferGeometry();
+    pointGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    pointGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1));
+    pointGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 1));
+    pointGeo.setAttribute('aKind', new THREE.Float32BufferAttribute(kinds, 1));
+
+    const lidarPoints = new THREE.Points(pointGeo, lidarPointMat);
+    scene.add(lidarPoints);
+
+    // -------------------------------------------------------------------------
+    // 7. Ultra-Fine Topographic Contour Lines (Marching Squares)
+    // -------------------------------------------------------------------------
+    const contourShaderMat = new THREE.ShaderMaterial({
+      uniforms: sharedUniforms,
+      vertexShader: /* glsl */ `
+        uniform vec3 uFocusCenter;
+        uniform float uFocusRadius;
+        varying float vFocus;
+        varying float vElev;
+
+        void main() {
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+          float distXZ = length(position.xz - uFocusCenter.xz);
+          float distY = abs(position.y - uFocusCenter.y);
+          float f = 1.0 - smoothstep(uFocusRadius * 0.45, uFocusRadius * 1.05, distXZ);
+          f *= 1.0 - smoothstep(0.65, 1.45, distY);
+          vFocus = f;
+          vElev = clamp(position.y / 1.85, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying float vFocus;
+        varying float vElev;
+
+        void main() {
+          vec3 cyan = mix(vec3(0.14, 0.72, 0.92), vec3(0.65, 0.96, 1.0), vElev);
+          vec3 gold = vec3(1.0, 0.80, 0.36);
+          vec3 col = mix(cyan, gold, vFocus);
+          float alpha = mix(0.46, 0.88, vFocus);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    function buildContourLines(cols, rows, levels) {
+      const hGrid = new Float32Array(cols * rows);
+      for (let iz = 0; iz < rows; iz++) {
+        const z = -spanZ * 0.5 + (iz / (rows - 1)) * spanZ;
+        for (let ix = 0; ix < cols; ix++) {
+          const x = -spanX * 0.5 + (ix / (cols - 1)) * spanX;
+          hGrid[iz * cols + ix] = sampleIslandHeight(x, z);
+        }
+      }
+
+      const segs = [];
+      const dx = spanX / (cols - 1);
+      const dz = spanZ / (rows - 1);
+
+      function interp(x1, z1, v1, x2, z2, v2, iso) {
+        const t = (iso - v1) / (v2 - v1 + 1e-6);
+        return [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t];
+      }
+
+      for (let l = 1; l <= levels; l++) {
+        const iso = (l / (levels + 1)) * 1.82;
+        for (let iz = 0; iz < rows - 1; iz++) {
+          const z0 = -spanZ * 0.5 + iz * dz;
+          const z1 = z0 + dz;
+          for (let ix = 0; ix < cols - 1; ix++) {
+            const x0 = -spanX * 0.5 + ix * dx;
+            const x1 = x0 + dx;
+            const v00 = hGrid[iz * cols + ix];
+            const v10 = hGrid[iz * cols + ix + 1];
+            const v11 = hGrid[(iz + 1) * cols + ix + 1];
+            const v01 = hGrid[(iz + 1) * cols + ix];
+
+            const mask =
+              (v00 >= iso ? 1 : 0) |
+              (v10 >= iso ? 2 : 0) |
+              (v11 >= iso ? 4 : 0) |
+              (v01 >= iso ? 8 : 0);
+            if (mask === 0 || mask === 15) continue;
+
+            const edges = [];
+            if ((mask & 1) !== (mask & 2) >> 1) edges.push(interp(x0, z0, v00, x1, z0, v10, iso));
+            if (((mask & 2) >> 1) !== ((mask & 4) >> 2)) edges.push(interp(x1, z0, v10, x1, z1, v11, iso));
+            if (((mask & 4) >> 2) !== ((mask & 8) >> 3)) edges.push(interp(x1, z1, v11, x0, z1, v01, iso));
+            if (((mask & 8) >> 3) !== (mask & 1)) edges.push(interp(x0, z1, v01, x0, z0, v00, iso));
+
+            if (edges.length >= 2) {
+              segs.push(edges[0][0], iso + 0.004, edges[0][1], edges[1][0], iso + 0.004, edges[1][1]);
+              if (edges.length === 4) {
+                segs.push(edges[2][0], iso + 0.004, edges[2][1], edges[3][0], iso + 0.004, edges[3][1]);
+              }
+            }
+          }
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
+      return new THREE.LineSegments(geo, contourShaderMat);
+    }
+
+    const contourLines = buildContourLines(170, 128, 32);
+    scene.add(contourLines);
+
+    // Ice floe crisp edge wireframe
+    const floeEdgeGeo = new THREE.BufferGeometry();
+    floeEdgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(floeEdgeVertices, 3));
+    const floeEdgeMat = new THREE.LineBasicMaterial({
+      color: 0x6ef2ff,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending
+    });
+    const floeEdges = new THREE.LineSegments(floeEdgeGeo, floeEdgeMat);
+    scene.add(floeEdges);
+
+    // Lighthouse wireframe silhouette
+    const lhWireGeo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.044, 0.072, 0.52, 12, 4));
+    const lhWireMat = new THREE.LineBasicMaterial({
+      color: 0xffe49e,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending
+    });
+    const lhWire = new THREE.LineSegments(lhWireGeo, lhWireMat);
+    lhWire.position.set(lhX, lhBaseY + 0.26, lhZ);
+    scene.add(lhWire);
+
+    // -------------------------------------------------------------------------
+    // 8. Warm-Gold Scanning Focus Halo & Vertical Light Curtain
+    // -------------------------------------------------------------------------
+    const focusGroup = new THREE.Group();
+    focusGroup.position.set(FOCUS_CENTER.x, FOCUS_CENTER.y + 0.02, FOCUS_CENTER.z);
+    scene.add(focusGroup);
+
+    // Glowing golden orbital scan ring
+    const goldRingGeo = new THREE.RingGeometry(0.985, 1.005, 96);
+    goldRingGeo.rotateX(-Math.PI / 2);
+    const goldRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffc157,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+    const goldRing = new THREE.Mesh(goldRingGeo, goldRingMat);
+    focusGroup.add(goldRing);
+
+    // Vertical holographic scan curtain cylinder
+    const curtainGeo = new THREE.CylinderGeometry(1.0, 1.0, 0.42, 96, 1, true);
+    const curtainMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: sharedUniforms.uTime },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          float fade = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
+          float scan = 0.65 + 0.35 * sin(vUv.x * 38.0 - uTime * 2.4);
+          gl_FragColor = vec4(1.0, 0.75, 0.30, fade * scan * 0.14);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+    const goldCurtain = new THREE.Mesh(curtainGeo, curtainMat);
+    goldCurtain.position.y = 0.18;
+    focusGroup.add(goldCurtain);
+
+    // -------------------------------------------------------------------------
+    // 9. Holographic Waterfall Cascade (Right Cliff)
+    // -------------------------------------------------------------------------
+    const wfCount = 2800;
+    const wfPos = new Float32Array(wfCount * 3);
+    const wfVel = new Float32Array(wfCount);
+    const wfSeed = new Float32Array(wfCount);
+
+    for (let i = 0; i < wfCount; i++) {
+      wfPos[i * 3 + 0] = 2.28 + (rand() - 0.5) * 0.42;
+      wfPos[i * 3 + 1] = 0.55 - rand() * 1.55;
+      wfPos[i * 3 + 2] = -0.12 + (rand() - 0.5) * 0.38;
+      wfVel[i] = 0.42 + rand() * 0.55;
+      wfSeed[i] = rand();
+    }
+
+    const wfGeo = new THREE.BufferGeometry();
+    wfGeo.setAttribute('position', new THREE.BufferAttribute(wfPos, 3));
+    const wfMat = new THREE.PointsMaterial({
+      color: 0x7df6ff,
+      size: 0.028,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const waterfallPoints = new THREE.Points(wfGeo, wfMat);
+    scene.add(waterfallPoints);
+
+    // -------------------------------------------------------------------------
+    // 10. 3D Instrumentation: Orbital Rings, Crosshairs & Elevation Rulers
+    // -------------------------------------------------------------------------
+    const hud3DGroup = new THREE.Group();
+    scene.add(hud3DGroup);
+
+    // Main equatorial orbital ring
+    const eqRingPts = [];
+    const eqR = 3.85;
+    for (let i = 0; i <= 160; i++) {
+      const a = (i / 160) * Math.PI * 2;
+      eqRingPts.push(new THREE.Vector3(Math.cos(a) * eqR, 0.02, Math.sin(a) * eqR * 0.76));
+    }
+    const eqRing = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(eqRingPts),
+      new THREE.LineBasicMaterial({ color: 0x62ecff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
+    );
+    hud3DGroup.add(eqRing);
+
+    // Outer dashed instrumentation ring
+    const outerRingPts = [];
+    const outR = 4.18;
+    for (let i = 0; i < 120; i++) {
+      if (i % 2 === 0) {
+        const a1 = (i / 120) * Math.PI * 2;
+        const a2 = ((i + 0.55) / 120) * Math.PI * 2;
+        outerRingPts.push(
+          Math.cos(a1) * outR, 0.02, Math.sin(a1) * outR * 0.76,
+          Math.cos(a2) * outR, 0.02, Math.sin(a2) * outR * 0.76
+        );
+      }
+    }
+    const outerRing = new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(outerRingPts.reduce((acc, _, idx, arr) => {
+        if (idx % 3 === 0) acc.push(new THREE.Vector3(arr[idx], arr[idx + 1], arr[idx + 2]));
+        return acc;
+      }, [])),
+      new THREE.LineBasicMaterial({ color: 0x3ab9dc, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending })
+    );
+    hud3DGroup.add(outerRing);
+
+    // Crosshair (+) markers at cardinal points
+    function addCrosshair(x, y, z, size = 0.14) {
+      const pts = [
+        new THREE.Vector3(x - size, y, z), new THREE.Vector3(x + size, y, z),
+        new THREE.Vector3(x, y - size, z), new THREE.Vector3(x, y + size, z),
+        new THREE.Vector3(x, y, z - size), new THREE.Vector3(x, y, z + size)
+      ];
+      const line = new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: 0x9bf6ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending })
+      );
+      hud3DGroup.add(line);
+    }
+
+    addCrosshair(-eqR, 0.02, 0);
+    addCrosshair(eqR, 0.02, 0);
+    addCrosshair(0, 0.02, eqR * 0.76);
+    addCrosshair(-0.05, 1.92, -0.35, 0.16);
+
+    // Vertical Elevation Scale Rulers (标高刻度尺) on Left & Right
+    function addElevationRuler(x, z, yMin, yMax, tickDir = 1) {
+      const segs = [];
+      // Main vertical spine
+      segs.push(x, yMin, z, x, yMax, z);
+      const steps = 28;
+      for (let i = 0; i <= steps; i++) {
+        const y = THREE.MathUtils.lerp(yMin, yMax, i / steps);
+        const len = (i % 5 === 0) ? 0.14 : 0.055;
+        segs.push(x, y, z, x + len * tickDir, y, z);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
+      const ruler = new THREE.LineSegments(
+        geo,
+        new THREE.LineBasicMaterial({ color: 0x68e9ff, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending })
+      );
+      hud3DGroup.add(ruler);
+    }
+
+    addElevationRuler(-3.55, 0.45, -0.95, 2.05, 1);
+    addElevationRuler(-3.22, 0.82, -0.75, 1.65, 1);
+    addElevationRuler(3.45, 0.15, -0.95, 1.75, -1);
+
+    // Sprite text labels on elevation rulers
+    function makeTextSprite(text, color = '#8ef5ff') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.font = '600 22px "SF Mono", monospace';
+      ctx.fillStyle = color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 8, 32);
+      const tex = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.85, depthWrite: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(0.95, 0.24, 1);
+      return sprite;
+    }
+
+    const lblTop = makeTextSprite('+200m PEAK');
+    lblTop.position.set(-3.05, 1.98, 0.45);
+    hud3DGroup.add(lblTop);
+
+    const lblZero = makeTextSprite('0.0m SEA LVL', '#ffd17a');
+    lblZero.position.set(-3.05, 0.05, 0.45);
+    hud3DGroup.add(lblZero);
+
+    const lblFocus = makeTextSprite('SCAN SECTOR B2', '#ffd17a');
+    lblFocus.position.set(1.65, 1.52, -0.18);
+    hud3DGroup.add(lblFocus);
+
+    // Telemetry Buoys floating near the ice floes (IMG_9536 detail)
+    function addTelemetryBuoy(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, 0.02, z);
+      const body = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.025, 0.04, 0.14, 8)),
+        new THREE.LineBasicMaterial({ color: 0x7cf5ff, transparent: true, opacity: 0.85 })
+      );
+      body.position.y = 0.07;
+      g.add(body);
+      const mast = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.14, 0), new THREE.Vector3(0, 0.24, 0)]),
+        new THREE.LineBasicMaterial({ color: 0xffc864 })
+      );
+      g.add(mast);
+      hud3DGroup.add(g);
+    }
+
+    addTelemetryBuoy(-2.45, 1.45);
+    addTelemetryBuoy(0.22, 1.85);
+    addTelemetryBuoy(1.95, 1.15);
+
+    // -------------------------------------------------------------------------
+    // 11. Interactive Camera Presets & UI Controls
+    // -------------------------------------------------------------------------
+    const cameraPresets = {
+      tabletop: {
+        pos: new THREE.Vector3(0.25, 2.85, 7.85),
+        target: new THREE.Vector3(0.0, 0.12, 0.0)
+      },
+      fjord: {
+        pos: new THREE.Vector3(-0.45, 0.62, 3.45),
+        target: new THREE.Vector3(0.22, 0.55, -0.35)
+      },
+      blueprint: {
+        pos: new THREE.Vector3(0.0, 7.8, 0.45),
+        target: new THREE.Vector3(0.0, 0.1, 0.0)
+      }
+    };
+
+    let targetCamPos = null;
+    let targetLookAt = null;
+
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const preset = cameraPresets[btn.dataset.view];
+        if (preset) {
+          targetCamPos = preset.pos.clone();
+          targetLookAt = preset.target.clone();
+        }
+      });
+    });
+
+    const ctrlFocus = document.getElementById('ctrl-focus');
+    const valFocus = document.getElementById('val-focus');
+    ctrlFocus.addEventListener('input', () => {
+      const v = parseFloat(ctrlFocus.value);
+      sharedUniforms.uFocusRadius.value = v;
+      focusGroup.scale.setScalar(v / 1.15);
+      valFocus.textContent = `${v.toFixed(2)} m`;
+    });
+
+    const ctrlBloom = document.getElementById('ctrl-bloom');
+    const valBloom = document.getElementById('val-bloom');
+    ctrlBloom.addEventListener('input', () => {
+      const v = parseFloat(ctrlBloom.value);
+      bloomPass.strength = v;
+      valBloom.textContent = v.toFixed(2);
+    });
+
+    const ctrlPtSize = document.getElementById('ctrl-ptsize');
+    const valPtSize = document.getElementById('val-ptsize');
+    ctrlPtSize.addEventListener('input', () => {
+      const v = parseFloat(ctrlPtSize.value);
+      sharedUniforms.uPointScale.value = v;
+      valPtSize.textContent = `${v.toFixed(2)}x`;
+    });
+
+    const btnAutoRotate = document.getElementById('btn-autorotate');
+    btnAutoRotate.addEventListener('click', () => {
+      controls.autoRotate = !controls.autoRotate;
+      btnAutoRotate.classList.toggle('active', controls.autoRotate);
+    });
+
+    const btnContours = document.getElementById('btn-contours');
+    btnContours.addEventListener('click', () => {
+      contourLines.visible = !contourLines.visible;
+      btnContours.classList.toggle('active', contourLines.visible);
+    });
+
+    // -------------------------------------------------------------------------
+    // 12. Animation Loop
+    // -------------------------------------------------------------------------
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+      sharedUniforms.uTime.value = elapsed;
+
+      // Smooth camera preset transition
+      if (targetCamPos && targetLookAt) {
+        camera.position.lerp(targetCamPos, 0.08);
+        controls.target.lerp(targetLookAt, 0.08);
+        if (camera.position.distanceTo(targetCamPos) < 0.02) {
+          targetCamPos = null;
+          targetLookAt = null;
+        }
+      }
+
+      // Animate waterfall cascade particles
+      const wfArr = wfGeo.attributes.position.array;
+      for (let i = 0; i < wfCount; i++) {
+        wfArr[i * 3 + 1] -= wfVel[i] * dt;
+        if (wfArr[i * 3 + 1] < -1.02) {
+          wfArr[i * 3 + 1] = 0.55 + wfSeed[i] * 0.08;
+        }
+      }
+      wfGeo.attributes.position.needsUpdate = true;
+
+      // Gentle pulse on golden ring
+      goldRingMat.opacity = 0.72 + 0.16 * Math.sin(elapsed * 2.2);
+
+      controls.update();
+      composer.render();
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w, h);
+    });
+  </script>
+</body>
+</html>

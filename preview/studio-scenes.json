@@ -1,0 +1,336 @@
+{
+  "schemaVersion": 1,
+  "activeSceneId": "scene_exhibition_hall",
+  "scenes": [
+    {
+      "id": "scene_exhibition_hall",
+      "name": "微缩奇观展厅 · 示例环境",
+      "updatedAt": "2026-12-04T08:30:00+08:00",
+      "environment": {
+        "preset": "gallery",
+        "floorSize": 12,
+        "showGrid": true,
+        "showFloor": true,
+        "roomGuide": "room_8m",
+        "ambientIntensity": 0.95,
+        "keyIntensity": 2.2,
+        "fogDensity": 0.012
+      },
+      "items": [
+        {
+          "uid": "inst_floor_island",
+          "kind": "primitive",
+          "primitiveType": "floor_pad",
+          "color": "#1c2838",
+          "label": "中央展区地台",
+          "position": [
+            0.0,
+            0.0,
+            -0.5
+          ],
+          "rotationDeg": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.8,
+            1.0,
+            1.8
+          ],
+          "visible": true,
+          "locked": false
+        },
+        {
+          "uid": "inst_back_wall",
+          "kind": "primitive",
+          "primitiveType": "wall",
+          "color": "#263446",
+          "label": "主背景展墙",
+          "position": [
+            0.0,
+            0.06,
+            -3.4
+          ],
+          "rotationDeg": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            2.2,
+            1.0,
+            1.0
+          ],
+          "visible": true,
+          "locked": false
+        },
+        {
+          "uid": "inst_pedestal_center",
+          "kind": "primitive",
+          "primitiveType": "pedestal",
+          "color": "#2d3e52",
+          "label": "主展台 · 水果电视",
+          "position": [
+            0.0,
+            0.06,
+            -1.7
+          ],
+          "rotationDeg": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.2,
+            1.0,
+            1.2
+          ],
+          "visible": true,
+          "locked": false
+        },
+        {
+          "uid": "inst_fruit_tv",
+          "kind": "model",
+          "assetId": "models/fruit_tv_room.glb",
+          "label": "水果电视微缩窗",
+          "position": [
+            0.0,
+            0.81,
+            -1.7
+          ],
+          "rotationDeg": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "visible": true,
+          "locked": false
+        },
+        {
+          "uid": "inst_table_left",
+          "kind": "primitive",
+          "primitiveType": "table",
+          "color": "#344458",
+          "label": "左侧长展桌",
+          "position": [
+            -2.2,
+            0.06,
+            -0.4
+          ],
+          "rotationDeg": [
+            0.0,
+            28.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "visible": true,
+          "locked": false
+        },
+        {
+          "uid": "inst_tripo_tw",
+          "kind": "model",
+          "assetId": "models/tripo_typewriter.glb",
+          "label": "Tripo 薄荷打字机",
+          "position": [
+            -2.4,
+            0.81,
+            -0.6
+          ],
+          "rotationDeg": [
+            0.0,
+            35.0,
+            0.0
+          ],
+          "scale": [
+            0.45,
+            0.45,
+            0.45
+          ],
+          "visible": true,
+          "locked": false
+        },
+        {
+          "uid": "inst_blender_tw",
+          "kind": "model",
+          "assetId": "preview/assets/props/blender_typewriter.glb",
+          "label": "Blender 机械打字机",
+          "position": [
+            -1.95,
+            0.81,
+            -0.15
+          ],
+          "rotationDeg": [
+            0.0,
+            22.0,
+            0.0
+          ],
+          "scale": [
+            0.45,
+            0.45,
+            0.45
+          ],
+          "visible": true,
+          "locked": false
+        },
+        {
+          "uid": "inst_pedestal_right",
+          "kind": "primitive",
+          "primitiveType": "pedestal",
+          "color": "#2f4054",
+          "label": "右侧展台 · 池塘跑车",
+          "position": [
+            2.1,
+            0.06,
+            -0.5
+          ],
+          "rotationDeg": [
+            0.0,
+            -25.0,
+            0.0
+          ],
+          "scale": [
+            1.5,
+            0.9,
+            1.5
+          ],
+          "visible": true,
+          "locked": false
+        },
+        {
+          "uid": "inst_pond",
+          "kind": "model",
+          "assetId": "models/spike_pond_diorama.glb",
+          "label": "微缩池塘浮岛",
+          "position": [
+            2.1,
+            0.735,
+            -0.5
+          ],
+          "rotationDeg": [
+            0.0,
+            -25.0,
+            0.0
+          ],
+          "scale": [
+            0.09,
+            0.09,
+            0.09
+          ],
+          "visible": true,
+          "locked": false
+        },
+        {
+          "uid": "inst_car_front",
+          "kind": "model",
+          "assetId": "models/rodin_car.glb",
+          "label": "Rodin 复古小跑车",
+          "position": [
+            0.9,
+            0.06,
+            1.2
+          ],
+          "rotationDeg": [
+            0.0,
+            -35.0,
+            0.0
+          ],
+          "scale": [
+            0.45,
+            0.45,
+            0.45
+          ],
+          "visible": true,
+          "locked": false
+        }
+      ],
+      "viewpoints": [
+        {
+          "id": "vp_overview",
+          "name": "全局俯瞰",
+          "mode": "orbit",
+          "position": [
+            5.8,
+            4.4,
+            6.4
+          ],
+          "target": [
+            0.0,
+            0.8,
+            -0.6
+          ],
+          "yawDeg": -40.0,
+          "pitchDeg": -26.0,
+          "fov": 50.0,
+          "eyeHeight": 1.65
+        },
+        {
+          "id": "vp_fps_entrance",
+          "name": "第一人称 · 展厅入口",
+          "mode": "fps",
+          "position": [
+            0.0,
+            1.65,
+            3.8
+          ],
+          "target": [
+            0.0,
+            1.1,
+            -1.6
+          ],
+          "yawDeg": 0.0,
+          "pitchDeg": -6.0,
+          "fov": 72.0,
+          "eyeHeight": 1.65
+        },
+        {
+          "id": "vp_fps_tv",
+          "name": "第一人称 · 水果电视近景",
+          "mode": "fps",
+          "position": [
+            0.15,
+            1.22,
+            -0.35
+          ],
+          "target": [
+            0.0,
+            1.0,
+            -1.7
+          ],
+          "yawDeg": 6.0,
+          "pitchDeg": -8.0,
+          "fov": 65.0,
+          "eyeHeight": 1.22
+        },
+        {
+          "id": "vp_fps_table",
+          "name": "第一人称 · 打字机长桌",
+          "mode": "fps",
+          "position": [
+            -1.05,
+            1.28,
+            0.45
+          ],
+          "target": [
+            -2.2,
+            0.95,
+            -0.4
+          ],
+          "yawDeg": 52.0,
+          "pitchDeg": -12.0,
+          "fov": 68.0,
+          "eyeHeight": 1.28
+        }
+      ]
+    }
+  ]
+}

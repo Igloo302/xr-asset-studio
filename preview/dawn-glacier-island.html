@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>破晓浮岛 · Dawn Glacier Island</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #e3dcd3;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #24303c;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .hud-top-left {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .title-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 15px;
+      border-radius: 999px;
+      background: rgba(255, 251, 245, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 8px 24px rgba(45, 38, 30, 0.08);
+      pointer-events: auto;
+    }
+
+    .title-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #e2a84b;
+      box-shadow: 0 0 9px rgba(226, 168, 75, 0.75);
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .title-dot.immersive {
+      background: #3da8b8;
+      box-shadow: 0 0 9px rgba(61, 168, 184, 0.75);
+    }
+
+    .title-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1f2b37;
+      letter-spacing: 0.02em;
+    }
+
+    .subtitle-text {
+      font-size: 11px;
+      color: #5e6b76;
+      font-weight: 500;
+    }
+
+    .hint-pill {
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: rgba(255, 251, 245, 0.68);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      font-size: 11.5px;
+      color: #46535f;
+      max-width: 390px;
+      line-height: 1.45;
+    }
+
+    .hud-bottom {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      background: rgba(255, 251, 245, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: #24303c;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(35, 30, 22, 0.14);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 253, 250, 0.98);
+    }
+
+    .immersive-bar {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(22, 36, 48, 0.80);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 232, 196, 0.30);
+      box-shadow: 0 12px 34px rgba(10, 18, 28, 0.28);
+      color: #f4efe6;
+    }
+
+    .immersive-bar.visible { display: flex; }
+
+    .year-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.10);
+      padding: 3px;
+      border-radius: 999px;
+    }
+
+    .year-chip {
+      border: none;
+      background: transparent;
+      color: rgba(244, 239, 230, 0.78);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .year-chip:hover { color: #ffffff; }
+    .year-chip.active { background: #fae8c8; color: #1f2a36; font-weight: 600; }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding-left: 6px;
+      border-left: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 110px;
+      accent-color: #7ee4ec;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .pct-badge {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #9bf0f6;
+      min-width: 34px;
+      text-align: right;
+    }
+
+    .return-btn {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #f4f7f8;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .return-btn:hover { background: rgba(255, 255, 255, 0.24); }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-top-left">
+    <div class="title-pill">
+      <span id="mode-dot" class="title-dot"></span>
+      <div>
+        <div class="title-text">破晓浮岛 · Dawn Glacier Island</div>
+        <div id="mode-subtitle" class="subtitle-text">2026 破晓此刻 · 桌面微缩自然奇观</div>
+      </div>
+    </div>
+    <div id="hint-pill" class="hint-pill">
+      Hover 小企鹅或打盹小白熊触发微灵性 · 点击冰湖泛起金色涟漪与气泡 · 双击浮岛步入 65% 破晓极地
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <button id="btn-enter" class="primary-cta">
+      <span>☀</span>
+      <span>步入破晓极地</span>
+    </button>
+
+    <div id="immersive-bar" class="immersive-bar">
+      <div class="year-group">
+        <button class="year-chip" data-year="1920">1920</button>
+        <button class="year-chip active" data-year="2026">2026</button>
+        <button class="year-chip" data-year="2080">2080</button>
+      </div>
+      <div class="slider-wrap">
+        <input id="immersion-slider" type="range" min="0" max="100" step="1" value="65" />
+        <span id="immersion-pct" class="pct-badge">65%</span>
+      </div>
+      <button id="btn-return" class="return-btn">收起回桌面</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // =========================================================================
+    // 1. 噪声与雕塑级工具函数
+    // =========================================================================
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function fract(x) { return x - Math.floor(x); }
+    function hash2(x, y) { return fract(Math.sin(x * 127.1 + y * 311.7) * 43758.5453123); }
+    function noise2D(x, y) {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      const fx = x - ix, fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      return THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(hash2(ix, iy), hash2(ix + 1, iy), ux),
+        THREE.MathUtils.lerp(hash2(ix, iy + 1), hash2(ix + 1, iy + 1), ux),
+        uy
+      );
+    }
+    function fbm2D(x, y) {
+      let v = 0, a = 0.5;
+      for (let i = 0; i < 4; i++) {
+        v += a * noise2D(x, y);
+        const nx = x * 0.8 + y * 0.6;
+        const ny = -x * 0.6 + y * 0.8;
+        x = nx * 2.05; y = ny * 2.05;
+        a *= 0.5;
+      }
+      return v;
+    }
+    function ridged2D(x, y) {
+      let v = 0, a = 0.55;
+      for (let i = 0; i < 4; i++) {
+        const n = 1.0 - Math.abs(noise2D(x, y) * 2.0 - 1.0);
+        v += a * n * n;
+        const nx = x * 0.78 + y * 0.62;
+        const ny = -x * 0.62 + y * 0.78;
+        x = nx * 2.1; y = ny * 2.1;
+        a *= 0.48;
+      }
+      return v;
+    }
+
+    // =========================================================================
+    // 2. 渲染器、ACESFilmic 与极克制 UnrealBloomPass
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.02;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#e5ded6');
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.01, 600);
+    // 严格对准参考图 3/4 俯视角，略偏左前以凸显左雪阶梯、瀑布与右前水下冰窟切面
+    const DESKTOP_CAM_POS = new THREE.Vector3(0.20, 0.19, 0.37);
+    const DESKTOP_CAM_TARGET = new THREE.Vector3(0.0, 0.015, 0.0);
+    camera.position.copy(DESKTOP_CAM_POS);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.target.copy(DESKTOP_CAM_TARGET);
+    controls.minDistance = 0.18;
+    controls.maxDistance = 0.85;
+    controls.maxPolarAngle = Math.PI * 0.64;
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.18, // 克制辉光
+      0.40,
+      0.88  // 高阈值：仅让金色气泡、冰晶花与焦散碎金泛光
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    // 破晓暖金光照
+    const dawnLight = new THREE.DirectionalLight('#fff2db', 1.9);
+    dawnLight.position.set(-0.7, 0.78, 0.35);
+    scene.add(dawnLight);
+    scene.add(new THREE.HemisphereLight('#cde8f6', '#408394', 1.05));
+
+    const SHARED = {
+      uTime: { value: 0 },
+      uClimate: { value: (2026 - 1920) / 160 },
+      uDisturbance: { value: 0.05 },
+      uImmersion: { value: 0.0 },
+      uCamPos: { value: new THREE.Vector3().copy(DESKTOP_CAM_POS) },
+      uRipples: {
+        value: [
+          new THREE.Vector4(0, 0, -1, 0),
+          new THREE.Vector4(0, 0, -1, 0),
+          new THREE.Vector4(0, 0, -1, 0),
+          new THREE.Vector4(0, 0, -1, 0),
+          new THREE.Vector4(0, 0, -1, 0)
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 3. 背景：桌面纯净珍珠破晓渐变 <-> 沉浸态渐显温暖书房环景
+    // =========================================================================
+    const roomOpacityUniform = { value: 0.0 };
+
+    function buildDawnAndRoomBackdrop() {
+      const group = new THREE.Group();
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(295, 36, 24),
+        new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: { uRoomMix: roomOpacityUniform },
+          vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: `
+            varying vec3 vDir;
+            uniform float uRoomMix;
+            void main() {
+              // 桌面态：纯净柔和的北欧破晓珍珠渐变（还原 05-dawn-glacier-northstar.jpg）
+              float diag = clamp(vDir.y * 0.5 - vDir.x * 0.35 + 0.5, 0.0, 1.0);
+              vec3 dawnStudio = mix(vec3(0.83, 0.82, 0.80), vec3(0.95, 0.91, 0.86), diag);
+
+              // 沉浸态书房底色
+              float y = vDir.y;
+              vec3 roomCol = mix(vec3(0.68, 0.62, 0.55), vec3(0.84, 0.80, 0.74), smoothstep(-0.24, 0.08, y));
+              roomCol = mix(roomCol, vec3(0.91, 0.88, 0.83), smoothstep(0.18, 0.75, y));
+              float winGlow = max(0.0, dot(normalize(vec3(0.18, 0.16, 0.96)), vDir));
+              roomCol = mix(roomCol, vec3(0.98, 0.93, 0.84), pow(winGlow, 4.0) * 0.52);
+
+              gl_FragColor = vec4(mix(dawnStudio, roomCol, uRoomMix), 1.0);
+            }
+          `
+        })
+      );
+      dome.renderOrder = -10;
+      group.add(dome);
+
+      // +Z 书房百叶窗与木桌剪影（仅在步入混合现实时渐显）
+      const roomProps = new THREE.Group();
+      const win = new THREE.Group();
+      win.position.set(1.2, 2.2, 8.2);
+      win.rotation.y = -0.18;
+      const paneMat = new THREE.MeshBasicMaterial({ color: '#f8eed9', transparent: true, opacity: 0.0, depthWrite: false });
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.8), paneMat);
+      pane.renderOrder = -9;
+      win.add(pane);
+      roomProps.add(win);
+
+      const deskMat = new THREE.MeshBasicMaterial({ color: '#9c8b7a', transparent: true, opacity: 0.0, depthWrite: false });
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 1.1), deskMat);
+      desk.position.set(3.2, 0.72, 6.4);
+      desk.rotation.y = -0.55;
+      desk.renderOrder = -9;
+      roomProps.add(desk);
+
+      group.add(roomProps);
+      group.userData = { paneMat, deskMat };
+      return group;
+    }
+    const backdropGroup = buildDawnAndRoomBackdrop();
+    scene.add(backdropGroup);
+
+    // =========================================================================
+    // 4. 桌面微缩破晓浮岛（精细雕塑多体组合，对齐 05-dawn-glacier-northstar.jpg）
+    // =========================================================================
+    const desktopIsland = new THREE.Group();
+    desktopIsland.name = 'desktop_island_group';
+    scene.add(desktopIsland);
+
+    // 4.1 定制冰玉 & 积雪 Shader（Fake SSS 翡翠透光 + 微冰裂纹 + 朝上/受风暖白积雪）
+    function createGlacierIceMaterial({ sss = 0.72, snowAmount = 0.65, rim = 0.35 } = {}) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: SHARED.uTime,
+          uClimate: SHARED.uClimate,
+          uSSS: { value: sss },
+          uSnowAmount: { value: snowAmount },
+          uRim: { value: rim }
+        },
+        vertexShader: `
+          attribute float aAo;
+          uniform float uClimate;
+          varying vec3 vLocalPos;
+          varying vec3 vNormW;
+          varying vec3 vViewDir;
+          varying float vAo;
+
+          void main() {
+            vec3 p = position;
+            // 年份气候驱动冰峰生长/消融
+            if (p.y > 0.01) {
+              p.y *= mix(1.18, 0.62, uClimate);
+            }
+            vLocalPos = p;
+            vAo = aAo;
+            vec4 wp = modelMatrix * vec4(p, 1.0);
+            vNormW = normalize(mat3(modelMatrix) * normal);
+            vViewDir = normalize(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vLocalPos;
+          varying vec3 vNormW;
+          varying vec3 vViewDir;
+          varying float vAo;
+          uniform float uSSS;
+          uniform float uSnowAmount;
+          uniform float uRim;
+
+          float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float noise(vec2 p) {
+            vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+          }
+
+          void main() {
+            vec3 N = normalize(vNormW);
+            vec3 V = normalize(vViewDir);
+            vec3 L = normalize(vec3(-0.68, 0.72, 0.28));
+
+            // 微观雪面风纹 & 冰体裂纹法线扰动
+            float grain = noise(vLocalPos.xz * 95.0 + vLocalPos.y * 40.0) - 0.5;
+            N = normalize(N + vec3(grain * 0.14, 0.0, grain * 0.10));
+
+            float ndl = max(0.0, dot(N, L));
+            float wrap = max(0.0, (dot(N, L) + 0.45) / 1.45);
+
+            // 翡翠青蓝冰体（#0d5e70 -> #56ced9）
+            vec3 deepEmerald = vec3(0.055, 0.365, 0.435);
+            vec3 brightCyan = vec3(0.34, 0.81, 0.85);
+            vec3 iceCol = mix(deepEmerald, brightCyan, 0.25 + wrap * 0.75);
+
+            // Fake SSS 透光（薄缘与逆光处泛出翡翠青绿）
+            float back = pow(max(0.0, dot(V, -L)), 2.2) * 0.55;
+            float thin = pow(1.0 - abs(dot(N, V)), 1.7) * 0.45;
+            iceCol += vec3(0.24, 0.90, 0.86) * (back + thin) * uSSS;
+
+            // 暖白积雪覆盖（法线朝上且非深处）
+            float snowMask = smoothstep(0.42, 0.78, N.y) * uSnowAmount;
+            vec3 snowShadow = vec3(0.74, 0.85, 0.92);
+            vec3 snowLit = vec3(1.0, 0.965, 0.90);
+            vec3 snowCol = mix(snowShadow, snowLit, 0.22 + ndl * 0.78);
+
+            vec3 col = mix(iceCol, snowCol, snowMask);
+
+            // 柔和 AO 阴影（凹槽与叠层阴影）
+            col *= mix(0.62, 1.0, vAo);
+
+            // 破晓暖金轮廓微光
+            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+            col += vec3(1.0, 0.92, 0.78) * fresnel * uRim;
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+    }
+
+    function addAoAttribute(geo, aoFn) {
+      const pos = geo.attributes.position;
+      const ao = new Float32Array(pos.count);
+      const p = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i);
+        ao[i] = aoFn(p);
+      }
+      geo.setAttribute('aAo', new THREE.BufferAttribute(ao, 1));
+      return geo;
+    }
+
+    // 4.2 雕塑级多面体主冰峰群 + 左侧小尖峰（还原参考图后方巍峨翡翠冰峰）
+    const glacierPeakMat = createGlacierIceMaterial({ sss: 0.82, snowAmount: 0.52, rim: 0.34 });
+
+    function buildSculptedPeak(radiusBot, height, seed, xOff, zOff, tiltZ = 0) {
+      const geo = new THREE.CylinderGeometry(0.002, radiusBot, height, 48, 28, false);
+      geo.translate(0, height * 0.5, 0);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const t = THREE.MathUtils.clamp(y / height, 0, 1);
+        const ang = Math.atan2(z, x);
+        // 锐利切面冰棱（6-7 条主纵脊 + 细微冰蚀）
+        const ridge = 1.0 + 0.26 * Math.abs(Math.sin(ang * 3.0 + seed)) + 0.14 * ridged2D(Math.cos(ang) * 2.2 + seed, t * 4.5);
+        // 越接近顶部越不规则扭转，形成自然山脊
+        const crestShiftX = Math.sin(t * 2.6 + seed) * 0.008 * t;
+        const crestShiftZ = Math.cos(t * 2.2 + seed) * 0.006 * t;
+        pos.setXYZ(i, x * ridge + crestShiftX, y, z * ridge * 0.82 + crestShiftZ);
+      }
+      geo.computeVertexNormals();
+      addAoAttribute(geo, (p) => 0.55 + 0.45 * THREE.MathUtils.clamp(p.y / height, 0, 1));
+      const mesh = new THREE.Mesh(geo, glacierPeakMat);
+      mesh.position.set(xOff, -0.006, zOff);
+      mesh.rotation.z = tiltZ;
+      return mesh;
+    }
+
+    // 主峰（后方中央偏右）+ 左肩峰 + 左缘小冰晶尖峰
+    desktopIsland.add(buildSculptedPeak(0.068, 0.152, 1.4, 0.012, -0.062, -0.05));
+    desktopIsland.add(buildSculptedPeak(0.048, 0.105, 3.8, -0.042, -0.056, 0.08));
+    desktopIsland.add(buildSculptedPeak(0.036, 0.082, 5.2, 0.052, -0.048, -0.10));
+    desktopIsland.add(buildSculptedPeak(0.022, 0.052, 7.1, -0.106, -0.002, 0.14)); // 远左尖峰
+
+    // 4.3 雕塑级下垂冰锥岛底 + 镂空水下冰窟（underwater_cavern）
+    const hullGeo = new THREE.CylinderGeometry(0.140, 0.008, 0.142, 72, 32, false);
+    hullGeo.translate(0, -0.072, 0);
+    const hPos = hullGeo.attributes.position;
+    for (let i = 0; i < hPos.count; i++) {
+      let x = hPos.getX(i), y = hPos.getY(i), z = hPos.getZ(i);
+      const t = THREE.MathUtils.clamp(-y / 0.142, 0, 1);
+      const ang = Math.atan2(z, x);
+      const r = Math.hypot(x, z);
+
+      // 纵深冰柱沟壑（还原 05 图底部的垂挂冰柱群）
+      const flutes = 1.0 + 0.16 * Math.sin(ang * 7.0 + t * 2.0) + 0.12 * ridged2D(Math.cos(ang) * 2.6, t * 5.0);
+      // 非线性收尖，底部像倒悬冰岩
+      const taper = Math.pow(1.0 - t, 0.68);
+      let nr = 0.138 * taper * flutes;
+
+      // 前缘右侧掏空形成深邃水下冰窟凹腔（z > 0.005, x > -0.025, -0.088 < y < -0.004）
+      if (z > 0.005 && x > -0.025 && y > -0.090 && y < -0.002) {
+        const cavAngle = Math.max(0, Math.cos(ang - 0.95));
+        const cavVert = Math.sin(THREE.MathUtils.clamp((-y - 0.002) / 0.088, 0, 1) * Math.PI);
+        nr *= (1.0 - 0.58 * cavAngle * cavVert);
+      }
+
+      if (r > 0.0005) {
+        x = (x / r) * nr;
+        z = (z / r) * nr;
+      }
+      // 顶部边缘形成自然冰湖盆地凹陷
+      if (y > -0.008 && nr < 0.10) {
+        y -= 0.022 * (1.0 - nr / 0.10);
+      }
+      hPos.setXYZ(i, x, y, z);
+    }
+    hullGeo.computeVertexNormals();
+    addAoAttribute(hullGeo, (p) => {
+      // 冰窟深处柔和暗部
+      const inCavern = (p.z > 0.01 && p.x > -0.02 && p.y > -0.08 && p.y < -0.005) ? 0.65 : 1.0;
+      return (0.52 + 0.48 * (1.0 - THREE.MathUtils.clamp(-p.y / 0.14, 0, 1))) * inCavern;
+    });
+    const underwaterHull = new THREE.Mesh(hullGeo, createGlacierIceMaterial({ sss: 0.92, snowAmount: 0.12, rim: 0.28 }));
+    underwaterHull.name = 'underwater_cavern';
+    desktopIsland.add(underwaterHull);
+
+    // 4.4 层叠风蚀雪阶梯（左 4 层雪檐 + 右侧白熊悬挑雪崖，还原参考图厚实柔滑积雪）
+    const snowShelfMat = createGlacierIceMaterial({ sss: 0.25, snowAmount: 0.95, rim: 0.22 });
+
+    function buildSnowShelf(pts, radii, ySquash = 0.48) {
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const segs = 36, radSegs = 14;
+      const geo = new THREE.TubeGeometry(curve, segs, 0.016, radSegs, false);
+      const pos = geo.attributes.position;
+      const tmpCenter = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        const ringIdx = Math.floor(i / (radSegs + 1));
+        const u = Math.min(1, ringIdx / segs);
+        curve.getPointAt(u, tmpCenter);
+        const rScale = THREE.MathUtils.lerp(radii[0], radii[1], u);
+        let dx = (pos.getX(i) - tmpCenter.x) * rScale;
+        let dy = (pos.getY(i) - tmpCenter.y) * rScale * ySquash;
+        let dz = (pos.getZ(i) - tmpCenter.z) * rScale;
+        // 顶部略平、底缘柔和微翘形成雪檐
+        if (dy > 0) dy *= 0.72;
+        pos.setXYZ(i, tmpCenter.x + dx, tmpCenter.y + dy, tmpCenter.z + dz);
+      }
+      geo.computeVertexNormals();
+      addAoAttribute(geo, (p) => 0.76 + 0.24 * THREE.MathUtils.clamp(p.y / 0.04, 0, 1));
+      return new THREE.Mesh(geo, snowShelfMat);
+    }
+
+    // 左侧 4 层风蚀雪阶梯
+    desktopIsland.add(buildSnowShelf([
+      new THREE.Vector3(-0.042, 0.046, -0.068),
+      new THREE.Vector3(-0.092, 0.036, -0.025),
+      new THREE.Vector3(-0.112, 0.024, 0.022),
+      new THREE.Vector3(-0.078, 0.008, 0.064)
+    ], [1.1, 1.25], 0.45));
+
+    desktopIsland.add(buildSnowShelf([
+      new THREE.Vector3(-0.058, 0.028, -0.042),
+      new THREE.Vector3(-0.095, 0.020, 0.005),
+      new THREE.Vector3(-0.090, 0.009, 0.048),
+      new THREE.Vector3(-0.045, 0.003, 0.072)
+    ], [1.2, 0.95], 0.42));
+
+    desktopIsland.add(buildSnowShelf([
+      new THREE.Vector3(-0.062, 0.014, -0.022),
+      new THREE.Vector3(-0.082, 0.009, 0.022),
+      new THREE.Vector3(-0.062, 0.002, 0.062)
+    ], [0.9, 0.85], 0.40));
+
+    // 右侧悬挑雪崖平台（小白熊打盹处，下方悬空形成苔原凹槽）
+    desktopIsland.add(buildSnowShelf([
+      new THREE.Vector3(0.026, 0.052, -0.048),
+      new THREE.Vector3(0.072, 0.046, -0.018),
+      new THREE.Vector3(0.104, 0.036, 0.018),
+      new THREE.Vector3(0.092, 0.016, 0.058)
+    ], [1.35, 1.15], 0.46));
+
+    // 右前缘低矮雪唇
+    desktopIsland.add(buildSnowShelf([
+      new THREE.Vector3(0.045, 0.004, 0.068),
+      new THREE.Vector3(0.088, 0.010, 0.042),
+      new THREE.Vector3(0.102, 0.018, 0.012)
+    ], [0.85, 1.05], 0.42));
+
+    // 4.5 蜿蜒雪地小脚印（14 对冷蓝凹陷小脚印从左上雪脊通往湖边小企鹅）
+    const fpMat = new THREE.MeshBasicMaterial({ color: '#9ab4c8', transparent: true, opacity: 0.72 });
+    const fpCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.055, 0.049, -0.054),
+      new THREE.Vector3(-0.096, 0.038, -0.018),
+      new THREE.Vector3(-0.104, 0.026, 0.024),
+      new THREE.Vector3(-0.072, 0.013, 0.058)
+    ]);
+    for (let i = 0; i < 14; i++) {
+      const u = i / 13;
+      const pt = fpCurve.getPoint(u);
+      const tan = fpCurve.getTangent(u);
+      const perp = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
+      const side = (i % 2 === 0 ? 1 : -1) * 0.0038;
+      const fp = new THREE.Mesh(new THREE.CircleGeometry(0.0022, 10), fpMat);
+      fp.rotation.x = -Math.PI / 2;
+      fp.position.set(pt.x + perp.x * side, pt.y + 0.002, pt.z + perp.z * side);
+      fp.scale.set(0.75, 1.35, 1.0);
+      desktopIsland.add(fp);
+    }
+
+    // 4.6 冰湖水面（glacial_lake_surface）+ 前缘透明水体切面墙
+    const lakeRadius = 0.088;
+    const lakeGeo = new THREE.CircleGeometry(lakeRadius, 64);
+    lakeGeo.rotateX(-Math.PI / 2);
+    const lakeMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uTime: SHARED.uTime,
+        uClimate: SHARED.uClimate,
+        uDisturbance: SHARED.uDisturbance,
+        uRipples: SHARED.uRipples
+      },
+      vertexShader: `
+        uniform float uClimate;
+        varying vec3 vLocalPos;
+        void main() {
+          vec3 p = position;
+          p.y = mix(-0.006, 0.012, uClimate);
+          vLocalPos = p;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vLocalPos;
+        uniform float uTime;
+        uniform float uDisturbance;
+        uniform vec4 uRipples[5];
+
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+
+        void main() {
+          vec2 xz = vLocalPos.xz;
+          float rNorm = clamp(length(xz) / 0.088, 0.0, 1.0);
+
+          vec3 col = mix(vec3(0.08, 0.48, 0.58), vec3(0.42, 0.89, 0.91), pow(rNorm, 1.35) * 0.82);
+
+          vec2 c1Uv = xz * 55.0 + vec2(uTime * 0.35, -uTime * 0.25);
+          vec2 c2Uv = xz * 68.0 + vec2(-uTime * 0.28, uTime * 0.32);
+          float c1 = sin(c1Uv.x + sin(c1Uv.y * 1.2)) * cos(c1Uv.y + cos(c1Uv.x));
+          float c2 = sin(c2Uv.x - cos(c2Uv.y * 1.1)) * cos(c2Uv.y + sin(c2Uv.x));
+          float caustic = smoothstep(0.42, 0.94, (c1 + c2) * 0.5 + 0.5);
+          col += vec3(0.55, 0.94, 0.92) * caustic * 0.42;
+
+          // 破晓金色碎光
+          float glint = pow(max(0.0, noise(xz * 90.0 + uTime * 0.75) * caustic), 2.4);
+          col += vec3(1.38, 1.12, 0.68) * glint * 0.70;
+
+          // 雪岸泡沫线
+          float shore = smoothstep(0.84, 0.97, rNorm + noise(xz * 65.0 + uTime * 0.25) * 0.08);
+          col = mix(col, vec3(0.97, 0.98, 0.99), shore * 0.78);
+
+          // 5 并发涟漪
+          float rippleGlow = 0.0;
+          for (int i = 0; i < 5; i++) {
+            vec4 r = uRipples[i];
+            if (r.z >= 0.0) {
+              float d = length(xz - r.xy);
+              float front = r.z * (0.065 + uDisturbance * 0.03);
+              float band = abs(d - front);
+              if (band < 0.014) {
+                float fade = max(0.0, 1.0 - r.z / 1.7);
+                rippleGlow += pow(cos((band / 0.014) * 1.5708), 2.2) * fade * r.w;
+              }
+            }
+          }
+          col += vec3(1.25, 1.05, 0.68) * rippleGlow * 0.85;
+
+          gl_FragColor = vec4(col, 0.72);
+        }
+      `
+    });
+    const glacialLake = new THREE.Mesh(lakeGeo, lakeMat);
+    glacialLake.name = 'glacial_lake_surface';
+    glacialLake.position.set(0.0, 0.0, 0.022);
+    glacialLake.renderOrder = 2;
+    desktopIsland.add(glacialLake);
+
+    // 前缘弯曲半透明水体切面墙（清晰透视水下冰窟）
+    const cutawayGeo = new THREE.CylinderGeometry(0.104, 0.072, 0.056, 36, 2, true, -0.25, 1.55);
+    cutawayGeo.translate(0.008, -0.028, 0.018);
+    const cutawayMat = new THREE.ShaderMaterial({
+      transparent: true, side: THREE.DoubleSide, depthWrite: false,
+      uniforms: { uTime: SHARED.uTime },
+      vertexShader: `varying vec3 vLocalPos; varying vec3 vNormW; varying vec3 vViewDir; void main() { vLocalPos = position; vec4 wp = modelMatrix * vec4(position, 1.0); vNormW = normalize(mat3(modelMatrix) * normal); vViewDir = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `
+        varying vec3 vLocalPos; varying vec3 vNormW; varying vec3 vViewDir; uniform float uTime;
+        void main() {
+          float depth = clamp(-vLocalPos.y / 0.056, 0.0, 1.0);
+          float fresnel = pow(1.0 - abs(dot(normalize(vNormW), normalize(vViewDir))), 2.2);
+          float caustic = 0.5 + 0.5 * sin(vLocalPos.x * 75.0 + uTime * 2.0) * cos(vLocalPos.y * 90.0 - uTime * 1.5);
+          vec3 col = mix(vec3(0.38, 0.89, 0.92), vec3(0.06, 0.42, 0.54), depth);
+          col += vec3(0.68, 0.98, 1.0) * (fresnel * 0.48 + caustic * 0.20);
+          gl_FragColor = vec4(col, 0.54);
+        }
+      `
+    });
+    const cutawayWall = new THREE.Mesh(cutawayGeo, cutawayMat);
+    cutawayWall.renderOrder = 3;
+    desktopIsland.add(cutawayWall);
+
+    // 4.7 水下上升金色气泡（rising_golden_bubbles，55 颗）
+    const BUBBLE_COUNT = 55;
+    const bubblePos = new Float32Array(BUBBLE_COUNT * 3);
+    const bubbleSeed = new Float32Array(BUBBLE_COUNT);
+    const bRand = mulberry32(404);
+    for (let i = 0; i < BUBBLE_COUNT; i++) {
+      bubblePos[i * 3] = 0.015 + (bRand() - 0.5) * 0.095;
+      bubblePos[i * 3 + 1] = -0.075 + bRand() * 0.115;
+      bubblePos[i * 3 + 2] = 0.020 + (bRand() - 0.5) * 0.085;
+      bubbleSeed[i] = bRand();
+    }
+    const bubbleGeo = new THREE.BufferGeometry();
+    bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bubblePos, 3));
+    const risingGoldenBubbles = new THREE.Points(
+      bubbleGeo,
+      new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false,
+        vertexShader: `void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = 7.0 * (0.45 / max(0.2, -mv.z)); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `void main() { float a = smoothstep(0.5, 0.12, length(gl_PointCoord - 0.5)); if (a < 0.01) discard; gl_FragColor = vec4(1.38, 1.14, 0.54, a * 0.90); }`
+      })
+    );
+    risingGoldenBubbles.name = 'rising_golden_bubbles';
+    risingGoldenBubbles.renderOrder = 4;
+    desktopIsland.add(risingGoldenBubbles);
+
+    // 4.8 丝滑宽幅凌空化雾冰瀑（surreal_waterfall：宽幅弯曲水帘 + 28 颗晶莹水珠）
+    const waterfallGroup = new THREE.Group();
+    waterfallGroup.name = 'surreal_waterfall';
+
+    const wfRibbonGeo = new THREE.PlaneGeometry(0.044, 0.145, 20, 32);
+    const wfPosAttr = wfRibbonGeo.attributes.position;
+    for (let i = 0; i < wfPosAttr.count; i++) {
+      const x = wfPosAttr.getX(i);
+      const y = wfPosAttr.getY(i); // +0.0725 (top) -> -0.0725 (bottom)
+      const t = 1.0 - (y + 0.0725) / 0.145; // 0 (top lip) -> 1 (bottom mist)
+      // 瀑布从雪唇弯曲向前溢出并随下坠略微收束
+      const curveZ = Math.sin(Math.min(1, t * 2.2) * Math.PI * 0.5) * 0.022;
+      const archY = -t * 0.145;
+      const widthScale = 1.0 - t * 0.25;
+      wfPosAttr.setXYZ(i, x * widthScale, archY, curveZ);
+    }
+    wfRibbonGeo.computeVertexNormals();
+
+    const wfMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uTime: SHARED.uTime, uDisturbance: SHARED.uDisturbance },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        varying vec2 vUv;
+        uniform float uTime;
+        uniform float uDisturbance;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        void main() {
+          float speed = 1.8 + uDisturbance * 2.0;
+          // 细密垂落水丝纹理
+          float s1 = noise(vec2(vUv.x * 26.0, vUv.y * 8.0 + uTime * speed));
+          float s2 = noise(vec2(vUv.x * 48.0, vUv.y * 12.0 + uTime * speed * 1.35));
+          float streaks = s1 * 0.6 + s2 * 0.4;
+
+          // 左右边缘羽化 + 底部半空化雾消散
+          float sideFade = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));
+          float bottomFade = smoothstep(0.02, 0.58, vUv.y);
+
+          vec3 col = mix(vec3(0.68, 0.92, 0.96), vec3(1.0, 0.99, 0.96), streaks * 0.85);
+          float alpha = (0.18 + streaks * 0.68) * sideFade * bottomFade;
+          if (alpha < 0.01) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    const wfMesh = new THREE.Mesh(wfRibbonGeo, wfMat);
+    wfMesh.position.set(-0.044, 0.002, 0.072);
+    wfMesh.rotation.y = -0.35;
+    wfMesh.renderOrder = 4;
+    waterfallGroup.add(wfMesh);
+
+    // 28 颗反重力晶莹悬空水珠
+    const DROP_COUNT = 28;
+    const dropPos = new Float32Array(DROP_COUNT * 3);
+    const dropBase = new Float32Array(DROP_COUNT * 3);
+    const dRand = mulberry32(909);
+    for (let i = 0; i < DROP_COUNT; i++) {
+      const x = -0.052 + (dRand() - 0.5) * 0.068;
+      const y = -0.175 + dRand() * 0.155;
+      const z = 0.088 + (dRand() - 0.5) * 0.055;
+      dropPos[i * 3] = dropBase[i * 3] = x;
+      dropPos[i * 3 + 1] = dropBase[i * 3 + 1] = y;
+      dropPos[i * 3 + 2] = dropBase[i * 3 + 2] = z;
+    }
+    const dropGeo = new THREE.BufferGeometry();
+    dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+    const dropPoints = new THREE.Points(
+      dropGeo,
+      new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false,
+        vertexShader: `void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = 8.5 * (0.45 / max(0.2, -mv.z)); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `
+          void main() {
+            vec2 uv = gl_PointCoord - vec2(0.5);
+            float d = length(uv);
+            float a = smoothstep(0.5, 0.12, d);
+            if (a < 0.01) discard;
+            // 水珠内部高光折射
+            float spec = smoothstep(0.18, 0.02, length(uv - vec2(-0.14, 0.14)));
+            vec3 col = mix(vec3(0.75, 0.94, 1.0), vec3(1.25, 1.20, 1.10), spec);
+            gl_FragColor = vec4(col, a * 0.88);
+          }
+        `
+      })
+    );
+    dropPoints.renderOrder = 5;
+    waterfallGroup.add(dropPoints);
+    desktopIsland.add(waterfallGroup);
+
+    // 4.9 背风冰凹槽微光苔原（240 簇圆润苔藓垫 + 12 朵精细六角分支雪花枝）
+    const alcoveGroup = new THREE.Group();
+    alcoveGroup.name = 'arctic_moss_alcove';
+
+    const MOSS_COUNT = 240;
+    const mossGeo = new THREE.SphereGeometry(0.0032, 8, 6);
+    mossGeo.scale(1.0, 0.72, 1.0);
+    const mossMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: SHARED.uTime },
+      vertexShader: `
+        uniform float uTime;
+        varying float vTip;
+        varying vec3 vInstCol;
+        void main() {
+          vTip = clamp(position.y / 0.0024 + 0.5, 0.0, 1.0);
+          vInstCol = instanceColor;
+          vec3 p = position;
+          p.x += sin(uTime * 1.8 + instanceMatrix[3][0] * 120.0) * 0.0006 * vTip;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying float vTip;
+        varying vec3 vInstCol;
+        void main() {
+          vec3 col = mix(vInstCol, vec3(0.98, 0.98, 0.88), pow(vTip, 2.2) * 0.55);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const mossInst = new THREE.InstancedMesh(mossGeo, mossMat, MOSS_COUNT);
+    const mDummy = new THREE.Object3D();
+    const mColor = new THREE.Color();
+    const mRand = mulberry32(303);
+    const mossPalette = ['#8eab38', '#689648', '#a8c24e', '#dce6b8'];
+
+    for (let i = 0; i < MOSS_COUNT; i++) {
+      const mx = 0.002 + mRand() * 0.056;
+      const mz = -0.044 + mRand() * 0.032;
+      const my = 0.002 + mRand() * 0.005;
+      mDummy.position.set(mx, my, mz);
+      mDummy.rotation.set(0, mRand() * Math.PI * 2, 0);
+      const s = 0.65 + mRand() * 0.95;
+      mDummy.scale.set(s, s, s);
+      mDummy.updateMatrix();
+      mossInst.setMatrixAt(i, mDummy.matrix);
+      mColor.set(mossPalette[Math.floor(mRand() * mossPalette.length)]);
+      mossInst.setColorAt(i, mColor);
+    }
+    mossInst.instanceMatrix.needsUpdate = true;
+    mossInst.instanceColor.needsUpdate = true;
+    alcoveGroup.add(mossInst);
+
+    // 12 朵带分支的六角冰晶雪花枝
+    const blossomMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.18, 1.15, 1.02), transparent: true, opacity: 0.92 });
+    const blossoms = [];
+    for (let i = 0; i < 12; i++) {
+      const bg = new THREE.Group();
+      bg.position.set(0.008 + mRand() * 0.046, 0.004 + mRand() * 0.004, -0.042 + mRand() * 0.024);
+      const stemH = 0.012 + mRand() * 0.008;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.00035, 0.0005, stemH, 5), blossomMat);
+      stem.position.y = stemH * 0.5;
+      bg.add(stem);
+
+      const star = new THREE.Group();
+      star.position.y = stemH;
+      for (let arm = 0; arm < 6; arm++) {
+        const armGrp = new THREE.Group();
+        armGrp.rotation.z = (arm * Math.PI) / 3;
+        const mainBar = new THREE.Mesh(new THREE.BoxGeometry(0.0007, 0.0055, 0.0005), blossomMat);
+        mainBar.position.y = 0.00275;
+        armGrp.add(mainBar);
+        // 雪花分支小晶枝
+        [-1, 1].forEach((side) => {
+          const twig = new THREE.Mesh(new THREE.BoxGeometry(0.0005, 0.0024, 0.0005), blossomMat);
+          twig.position.set(side * 0.001, 0.0036, 0);
+          twig.rotation.z = side * -0.7;
+          armGrp.add(twig);
+        });
+        star.add(armGrp);
+      }
+      bg.add(star);
+      bg.userData.phase = mRand() * Math.PI * 2;
+      alcoveGroup.add(bg);
+      blossoms.push(bg);
+    }
+    desktopIsland.add(alcoveGroup);
+
+    // 4.10 小巧可爱的湖边小企鹅 & 暖阳雪崖打盹小白熊
+    function buildNaturePenguin() {
+      const root = new THREE.Group();
+      root.name = 'baby_penguin';
+      const slateMat = new THREE.MeshStandardMaterial({ color: '#4d5c6e', roughness: 0.85 });
+      const creamMat = new THREE.MeshStandardMaterial({ color: '#f7f2e8', roughness: 0.82 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: '#1f1b20' });
+      const beakMat = new THREE.MeshStandardMaterial({ color: '#c8964a', roughness: 0.65 });
+
+      const bodyPts = [
+        new THREE.Vector2(0, 0), new THREE.Vector2(0.0068, 0.0015),
+        new THREE.Vector2(0.0086, 0.0075), new THREE.Vector2(0.0072, 0.014),
+        new THREE.Vector2(0.0062, 0.017), new THREE.Vector2(0, 0.018)
+      ];
+      root.add(new THREE.Mesh(new THREE.LatheGeometry(bodyPts, 28), slateMat));
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.0072, 20, 16), creamMat);
+      belly.scale.set(0.85, 1.12, 0.65);
+      belly.position.set(0, 0.008, 0.0032);
+      root.add(belly);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.016, 0);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 20, 16), slateMat);
+      head.position.y = 0.0052;
+      headGroup.add(head);
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 18, 14), creamMat);
+      face.position.set(0, 0.0048, 0.0020);
+      headGroup.add(face);
+      [-1, 1].forEach((s) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0008, 8, 8), eyeMat);
+        eye.position.set(s * 0.0028, 0.0060, 0.0060);
+        headGroup.add(eye);
+      });
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.0013, 0.0024, 10), beakMat);
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 0.0046, 0.0076);
+      headGroup.add(beak);
+      root.add(headGroup);
+
+      const wings = [];
+      [-1, 1].forEach((s) => {
+        const wp = new THREE.Group();
+        wp.position.set(s * 0.0072, 0.013, 0.0005);
+        const w = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 10, 8), slateMat);
+        w.scale.set(0.42, 1.45, 0.70);
+        w.position.set(s * 0.0010, -0.0035, 0);
+        w.rotation.z = s * 0.36;
+        wp.add(w);
+        root.add(wp);
+        wings.push(wp);
+      });
+
+      root.position.set(-0.070, 0.011, 0.056);
+      root.rotation.y = 0.85;
+      root.userData = { headGroup, wings, baseY: root.position.y, hoverW: 0, bounceT: -1 };
+      return root;
+    }
+    const babyPenguin = buildNaturePenguin();
+    desktopIsland.add(babyPenguin);
+
+    function buildSleepingBear() {
+      const root = new THREE.Group();
+      root.name = 'polar_bear_cub';
+      const furMat = new THREE.MeshStandardMaterial({ color: '#fbf6ed', roughness: 0.88 });
+      const noseMat = new THREE.MeshBasicMaterial({ color: '#3b3338' });
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.012, 22, 16), furMat);
+      body.scale.set(1.25, 0.68, 0.92);
+      body.position.set(0, 0.0065, 0);
+      root.add(body);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(-0.011, 0.008, 0.003);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.0078, 20, 16), furMat);
+      head.scale.set(1.06, 0.92, 1.0);
+      headGroup.add(head);
+
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.0038, 12, 10), furMat);
+      snout.position.set(-0.0055, -0.0012, 0.0036);
+      headGroup.add(snout);
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.0013, 8, 8), noseMat);
+      nose.position.set(-0.0086, -0.0008, 0.0054);
+      headGroup.add(nose);
+
+      [-1, 1].forEach((s) => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 8), furMat);
+        ear.position.set(0.001, 0.0064, s * 0.0050);
+        headGroup.add(ear);
+      });
+      root.add(headGroup);
+
+      root.position.set(0.066, 0.052, -0.018);
+      root.rotation.y = -0.35;
+      root.userData = { headGroup, baseY: root.position.y, hoverW: 0 };
+      return root;
+    }
+    const polarBearCub = buildSleepingBear();
+    desktopIsland.add(polarBearCub);
+
+    // 4.11 环绕浮岛底部的梦幻晨雾云团（18 层柔边薄雾，还原 05 图云雾缭绕感）
+    function createSoftMistTex(size = 256) {
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const r = Math.hypot((x / size) * 2 - 1, (y / size) * 2 - 1);
+          const falloff = Math.max(0, 1 - r);
+          const n = fbm2D(x * 0.025, y * 0.025);
+          const a = Math.pow(falloff, 2.0) * THREE.MathUtils.clamp(n * 1.15, 0, 1);
+          const idx = (y * size + x) * 4;
+          img.data[idx] = 250; img.data[idx + 1] = 248; img.data[idx + 2] = 244;
+          img.data[idx + 3] = Math.round(a * 145);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return new THREE.CanvasTexture(c);
+    }
+    const mistTex = createSoftMistTex(256);
+    const mistSprites = [];
+    const mistRand = mulberry32(512);
+    for (let i = 0; i < 18; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTex, transparent: true, opacity: 0.34, depthWrite: false }));
+      const ang = (i / 18) * Math.PI * 2;
+      const rad = 0.08 + mistRand() * 0.09;
+      sp.position.set(Math.cos(ang) * rad - 0.02, -0.14 + mistRand() * 0.12, Math.sin(ang) * rad + 0.02);
+      sp.scale.set(0.16 + mistRand() * 0.12, 0.12 + mistRand() * 0.08, 1);
+      sp.userData = { baseX: sp.position.x, baseY: sp.position.y, phase: mistRand() * Math.PI * 2 };
+      desktopIsland.add(sp);
+      mistSprites.push(sp);
+    }
+
+    // 细雪花
+    const SNOW_COUNT = 120;
+    const snowPos = new Float32Array(SNOW_COUNT * 3);
+    const sRand = mulberry32(711);
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      snowPos[i * 3] = (sRand() - 0.5) * 0.36;
+      snowPos[i * 3 + 1] = -0.12 + sRand() * 0.34;
+      snowPos[i * 3 + 2] = (sRand() - 0.5) * 0.36;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+    const snowPoints = new THREE.Points(
+      snowGeo,
+      new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false,
+        vertexShader: `void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = 5.2 * (0.45 / max(0.2, -mv.z)); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `void main() { float a = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)); if (a < 0.01) discard; gl_FragColor = vec4(1.0, 0.98, 0.94, a * 0.62); }`
+      })
+    );
+    desktopIsland.add(snowPoints);
+
+    // =========================================================================
+    // 5. 第一人称沉浸态 + 120° 极地时空弧轨 + 1920 基准光环
+    // =========================================================================
+    const immersiveGroup = new THREE.Group();
+    immersiveGroup.visible = false;
+    scene.add(immersiveGroup);
+
+    const PROG_VARS = `uniform float uImmersion; uniform vec3 uCamPos; uniform float uTime; varying vec3 vProgWorldPos;`;
+    const PROG_CLIP = `
+      vec3 pDir = normalize(vProgWorldPos - uCamPos);
+      float horizAngle = acos(clamp(-normalize(vec2(pDir.x, pDir.z) + vec2(0.0, -0.0001)).y, -1.0, 1.0));
+      float pAngle = mix(horizAngle, acos(clamp(-pDir.z, -1.0, 1.0)), 0.20);
+      float edgeNoise = sin(pDir.y * 8.0 + uTime * 0.9) * 0.05 * sin(uImmersion * 3.14159);
+      float pEdge = mix(-0.22, 3.14159 + 0.22, uImmersion) + edgeNoise;
+      if (pAngle > pEdge + 0.18) discard;
+      float pAlphaBand = 1.0 - smoothstep(pEdge - 0.18, pEdge + 0.18, pAngle);
+      float pGlow = smoothstep(pEdge - 0.18, pEdge, pAngle) * (1.0 - smoothstep(pEdge, pEdge + 0.18, pAngle));
+      col = mix(col, vec3(0.95, 0.92, 0.82), pGlow * 0.78);
+    `;
+
+    const immSky = new THREE.Mesh(
+      new THREE.SphereGeometry(280, 42, 28),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide, transparent: true, depthWrite: false,
+        uniforms: { uTime: SHARED.uTime, uImmersion: SHARED.uImmersion, uCamPos: SHARED.uCamPos },
+        vertexShader: `varying vec3 vDir; varying vec3 vProgWorldPos; void main() { vDir = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vProgWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+        fragmentShader: `
+          varying vec3 vDir; ${PROG_VARS}
+          void main() {
+            float elev = clamp(vDir.y, -0.1, 1.0);
+            vec3 col = mix(vec3(0.94, 0.87, 0.76), vec3(0.54, 0.74, 0.82), smoothstep(0.0, 0.45, elev));
+            col = mix(col, vec3(0.32, 0.52, 0.66), smoothstep(0.45, 0.9, elev));
+            float az = atan(vDir.x, -vDir.z);
+            float aur = pow(max(0.0, sin(az * 4.5 + uTime * 0.2) * 0.55 + cos(az * 7.0 - uTime * 0.15) * 0.45), 2.2);
+            col += vec3(0.48, 0.95, 0.82) * aur * smoothstep(0.15, 0.65, elev) * 0.45;
+            ${PROG_CLIP}
+            gl_FragColor = vec4(col, pAlphaBand);
+          }
+        `
+      })
+    );
+    immSky.renderOrder = -5;
+    immersiveGroup.add(immSky);
+
+    const immOceanGeo = new THREE.PlaneGeometry(340, 340, 120, 120);
+    immOceanGeo.rotateX(-Math.PI / 2);
+    const immOcean = new THREE.Mesh(
+      immOceanGeo,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: { uTime: SHARED.uTime, uClimate: SHARED.uClimate, uDisturbance: SHARED.uDisturbance, uImmersion: SHARED.uImmersion, uCamPos: SHARED.uCamPos },
+        vertexShader: `
+          uniform float uTime; uniform float uClimate; uniform float uDisturbance; varying float vH; varying vec3 vProgWorldPos;
+          void main() {
+            vec3 p = position;
+            float seaLevel = mix(-0.55, 0.55, uClimate);
+            float amp = mix(0.25, 1.85, max(uClimate * 0.75, uDisturbance));
+            float h = (sin(p.x * 0.09 + uTime * 1.2) + cos(p.z * 0.11 - uTime * 0.95)) * amp * 0.5;
+            p.y += h + seaLevel; vH = h;
+            vec4 wp = modelMatrix * vec4(p, 1.0); vProgWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          varying float vH; ${PROG_VARS}
+          void main() {
+            vec3 col = mix(vec3(0.06, 0.26, 0.36), vec3(0.24, 0.68, 0.76), clamp(vH * 0.45 + 0.5, 0.0, 1.0));
+            col = mix(col, vec3(0.98, 0.96, 0.90), smoothstep(0.52, 0.95, vH) * 0.80);
+            ${PROG_CLIP}
+            gl_FragColor = vec4(col, pAlphaBand);
+          }
+        `
+      })
+    );
+    immersiveGroup.add(immOcean);
+
+    const immCliffMat = new THREE.ShaderMaterial({
+      transparent: true,
+      uniforms: { uTime: SHARED.uTime, uClimate: SHARED.uClimate, uImmersion: SHARED.uImmersion, uCamPos: SHARED.uCamPos },
+      vertexShader: `uniform float uClimate; varying vec3 vNormW; varying vec3 vProgWorldPos; void main() { vec3 p = position; p.y *= mix(1.22, 0.54, uClimate); vec4 wp = modelMatrix * vec4(p, 1.0); vProgWorldPos = wp.xyz; vNormW = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `varying vec3 vNormW; ${PROG_VARS} void main() { float ndl = max(0.0, dot(normalize(vNormW), normalize(vec3(-0.65, 0.72, 0.25)))); vec3 col = mix(vec3(0.18, 0.54, 0.66), vec3(0.98, 0.93, 0.84), ndl * 0.85); ${PROG_CLIP} gl_FragColor = vec4(col, pAlphaBand); }`
+    });
+    [[-6, 0, -44, 46, 15], [-30, 0, -48, 30, 12], [32, 0, -36, 36, 14], [48, 0, -6, 28, 12], [-46, 0, -24, 24, 11]].forEach(([x, y, z, h, r]) => {
+      const g = new THREE.CylinderGeometry(r * 0.2, r, h, 24, 6);
+      g.translate(0, h * 0.45, 0);
+      const m = new THREE.Mesh(g, immCliffMat);
+      m.position.set(x, y, z);
+      immersiveGroup.add(m);
+    });
+
+    const mainFloe = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 4.2, 0.8, 18), new THREE.MeshStandardMaterial({ color: '#eef4f7', roughness: 0.85 }));
+    mainFloe.position.set(0, -0.35, 2.2);
+    immersiveGroup.add(mainFloe);
+
+    const baseline1920Ring = new THREE.Mesh(
+      new THREE.RingGeometry(6.4, 6.55, 64),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 1.05, 0.68), transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+    );
+    baseline1920Ring.rotation.x = -Math.PI / 2;
+    baseline1920Ring.position.set(0, -0.12, 2.2);
+    immersiveGroup.add(baseline1920Ring);
+
+    const outerFloes = [];
+    for (let i = 0; i < 6; i++) {
+      const ang = -Math.PI * 0.85 + (i / 5) * Math.PI * 0.7;
+      const fm = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.2, 0.55, 7), new THREE.MeshStandardMaterial({ color: '#dfeef4', roughness: 0.85 }));
+      fm.userData = { ang, baseDist: 6.8, phase: i * 1.1 };
+      immersiveGroup.add(fm);
+      outerFloes.push(fm);
+    }
+
+    const ARC_RADIUS = 1.65;
+    const polarTimeArc = new THREE.Group();
+    polarTimeArc.name = 'polar_time_arc';
+    polarTimeArc.position.set(0, 1.15, 2.2);
+    const arcGeo = new THREE.TorusGeometry(ARC_RADIUS, 0.006, 8, 48, Math.PI * (2 / 3));
+    arcGeo.rotateX(Math.PI / 2);
+    arcGeo.rotateY(Math.PI / 6);
+    polarTimeArc.add(new THREE.Mesh(arcGeo, new THREE.MeshBasicMaterial({ color: '#9cf0f8', transparent: true, opacity: 0.58 })));
+    const arcOrb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.15, 0.75) }));
+    polarTimeArc.add(arcOrb);
+    immersiveGroup.add(polarTimeArc);
+
+    // =========================================================================
+    // 6. 交互与 60 FPS 主循环
+    // =========================================================================
+    const state = {
+      year: 2026, targetYear: 2026, disturbance: 0.05,
+      immersion: 0.0, targetImmersion: 0.0,
+      savedCamPos: DESKTOP_CAM_POS.clone(), savedTarget: DESKTOP_CAM_TARGET.clone(),
+      fpYaw: 0.0, fpPitch: -0.04, isDraggingFp: false, isDraggingArcOrb: false,
+      lastPointer: { x: 0, y: 0 }, hoveredCreature: null, ripples: [], stillTime: 0,
+      gravityActive: false, gravityPos: new THREE.Vector3()
+    };
+
+    const btnEnter = document.getElementById('btn-enter');
+    const immersiveBar = document.getElementById('immersive-bar');
+    const immersionSlider = document.getElementById('immersion-slider');
+    const immersionPct = document.getElementById('immersion-pct');
+    const btnReturn = document.getElementById('btn-return');
+    const yearChips = document.querySelectorAll('.year-chip');
+    const modeDot = document.getElementById('mode-dot');
+    const modeSubtitle = document.getElementById('mode-subtitle');
+    const hintPill = document.getElementById('hint-pill');
+
+    function setTargetYear(yr) {
+      state.targetYear = THREE.MathUtils.clamp(yr, 1920, 2080);
+      yearChips.forEach((c) => c.classList.toggle('active', Math.abs(parseFloat(c.dataset.year) - state.targetYear) < 25));
+    }
+
+    function setTargetImmersion(val) {
+      const clamped = THREE.MathUtils.clamp(val, 0, 1);
+      if (state.targetImmersion === 0 && clamped > 0) {
+        state.savedCamPos.copy(camera.position);
+        state.savedTarget.copy(controls.target);
+        state.fpYaw = 0.0; state.fpPitch = -0.04; state.stillTime = 0;
+      }
+      state.targetImmersion = clamped;
+      if (clamped > 0) controls.enabled = false;
+      const pct = Math.round(clamped * 100);
+      immersionSlider.value = pct; immersionPct.textContent = `${pct}%`;
+      btnEnter.style.display = clamped > 0 ? 'none' : 'inline-flex';
+      immersiveBar.classList.toggle('visible', clamped > 0);
+    }
+
+    btnEnter.addEventListener('click', () => setTargetImmersion(0.65));
+    btnReturn.addEventListener('click', () => setTargetImmersion(0.0));
+    immersionSlider.addEventListener('input', (e) => setTargetImmersion(parseFloat(e.target.value) / 100));
+    yearChips.forEach((c) => c.addEventListener('click', () => setTargetYear(parseFloat(c.dataset.year))));
+
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const arcPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.15);
+    const tmpPt = new THREE.Vector3();
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      if (state.immersion > 0.05 || state.targetImmersion > 0) {
+        raycaster.setFromCamera(ndc, camera);
+        if (state.isDraggingArcOrb && raycaster.ray.intersectPlane(arcPlane, tmpPt)) {
+          const ang = Math.atan2(tmpPt.x, -(tmpPt.z - 2.2));
+          setTargetYear(1920 + THREE.MathUtils.clamp((ang + Math.PI / 3) / (Math.PI * (2 / 3)), 0, 1) * 160);
+          return;
+        }
+        if (state.isDraggingFp) {
+          state.fpYaw -= (e.clientX - state.lastPointer.x) * 0.0042;
+          state.fpPitch = THREE.MathUtils.clamp(state.fpPitch - (e.clientY - state.lastPointer.y) * 0.0035, -0.45, 0.65);
+          state.lastPointer = { x: e.clientX, y: e.clientY };
+          state.stillTime = 0;
+        }
+        return;
+      }
+
+      raycaster.setFromCamera(ndc, camera);
+      const cHits = raycaster.intersectObjects([babyPenguin, polarBearCub], true);
+      if (cHits.length > 0) {
+        let o = cHits[0].object;
+        while (o && o !== babyPenguin && o !== polarBearCub) o = o.parent;
+        state.hoveredCreature = o === babyPenguin ? 'penguin' : 'bear';
+      } else state.hoveredCreature = null;
+
+      const lHits = raycaster.intersectObjects([glacialLake, wfMesh], false);
+      if (lHits.length > 0) { state.gravityActive = true; state.gravityPos.copy(lHits[0].point); }
+      else state.gravityActive = false;
+      renderer.domElement.style.cursor = (state.hoveredCreature || lHits.length > 0) ? 'pointer' : 'grab';
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (state.immersion > 0.05 || state.targetImmersion > 0) {
+        raycaster.setFromCamera(ndc, camera);
+        if (raycaster.intersectObject(arcOrb, false).length > 0) { state.isDraggingArcOrb = true; return; }
+        state.isDraggingFp = true; state.lastPointer = { x: e.clientX, y: e.clientY }; state.stillTime = 0;
+        return;
+      }
+      raycaster.setFromCamera(ndc, camera);
+      const lHits = raycaster.intersectObject(glacialLake, false);
+      if (lHits.length > 0) {
+        const localPt = glacialLake.worldToLocal(lHits[0].point.clone());
+        state.ripples.push({ x: localPt.x, z: localPt.z, age: 0, strength: 1.0 });
+        if (state.ripples.length > 5) state.ripples.shift();
+        state.disturbance = Math.min(1.0, state.disturbance + 0.14);
+      }
+      if (raycaster.intersectObject(babyPenguin, true).length > 0) {
+        babyPenguin.userData.bounceT = 0;
+        state.ripples.push({ x: -0.04, z: 0.03, age: 0, strength: 0.8 });
+        if (state.ripples.length > 5) state.ripples.shift();
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerup', () => { state.isDraggingFp = false; state.isDraggingArcOrb = false; });
+    renderer.domElement.addEventListener('dblclick', () => setTargetImmersion(state.targetImmersion > 0 ? 0.0 : 0.65));
+    renderer.domElement.addEventListener('wheel', (e) => {
+      if (state.targetImmersion > 0 || state.immersion > 0.02) {
+        e.preventDefault();
+        setTargetImmersion(state.targetImmersion - e.deltaY * 0.0006);
+      }
+    }, { passive: false });
+
+    const clock = new THREE.Clock();
+    const FP_EYE_POS = new THREE.Vector3(0, 1.55, 2.2);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      SHARED.uTime.value += dt;
+      const t = SHARED.uTime.value;
+
+      state.year = THREE.MathUtils.lerp(state.year, state.targetYear, 1 - Math.exp(-dt * 5.0));
+      const climate = (state.year - 1920) / 160;
+      SHARED.uClimate.value = climate;
+
+      if (state.immersion >= 0.30 && !state.isDraggingFp && !state.isDraggingArcOrb) state.stillTime += dt;
+      else if (state.immersion < 0.30) state.stillTime = 0;
+      state.disturbance = THREE.MathUtils.lerp(state.disturbance, state.stillTime >= 4.0 ? 0.02 : 0.05, dt * 0.35);
+      SHARED.uDisturbance.value = state.disturbance;
+
+      const rUniform = SHARED.uRipples.value;
+      for (let i = state.ripples.length - 1; i >= 0; i--) {
+        state.ripples[i].age += dt;
+        if (state.ripples[i].age > 1.7) state.ripples.splice(i, 1);
+      }
+      for (let i = 0; i < 5; i++) {
+        if (i < state.ripples.length) rUniform[i].set(state.ripples[i].x, state.ripples[i].z, state.ripples[i].age, state.ripples[i].strength);
+        else rUniform[i].set(0, 0, -1, 0);
+      }
+
+      const bp = bubbleGeo.attributes.position;
+      for (let i = 0; i < BUBBLE_COUNT; i++) {
+        let x = bp.getX(i) + Math.sin(t * 2.2 + bubbleSeed[i] * 10) * dt * 0.004;
+        let y = bp.getY(i) + dt * (0.018 + bubbleSeed[i] * 0.015);
+        if (y > 0.032) { y = -0.075; x = 0.015 + (bubbleSeed[i] - 0.5) * 0.095; }
+        bp.setXYZ(i, x, y, bp.getZ(i));
+      }
+      bp.needsUpdate = true;
+
+      const dp = dropGeo.attributes.position;
+      for (let i = 0; i < DROP_COUNT; i++) {
+        const bx = dropBase[i * 3], by = dropBase[i * 3 + 1], bz = dropBase[i * 3 + 2];
+        let tx = bx + Math.sin(t * 1.4 + i) * 0.004, ty = by + Math.cos(t * 1.8 + i * 0.7) * 0.008, tz = bz;
+        if (state.gravityActive) {
+          const dist = Math.hypot(state.gravityPos.x - tx, state.gravityPos.y - ty, state.gravityPos.z - tz);
+          if (dist < 0.08) {
+            const p = (1 - dist / 0.08) * 0.55;
+            tx = THREE.MathUtils.lerp(tx, state.gravityPos.x, p); ty = THREE.MathUtils.lerp(ty, state.gravityPos.y, p); tz = THREE.MathUtils.lerp(tz, state.gravityPos.z, p);
+          }
+        }
+        dp.setXYZ(i, THREE.MathUtils.lerp(dp.getX(i), tx, dt * 4), THREE.MathUtils.lerp(dp.getY(i), ty, dt * 4), THREE.MathUtils.lerp(dp.getZ(i), tz, dt * 4));
+      }
+      dp.needsUpdate = true;
+
+      blossoms.forEach((b) => { b.rotation.z = Math.sin(t * 1.6 + b.userData.phase) * 0.08; });
+      mistSprites.forEach((m) => {
+        m.position.x = m.userData.baseX + Math.sin(t * 0.3 + m.userData.phase) * 0.012;
+        m.position.y = m.userData.baseY + Math.cos(t * 0.4 + m.userData.phase) * 0.006;
+      });
+      const sp = snowGeo.attributes.position;
+      for (let i = 0; i < SNOW_COUNT; i++) {
+        let y = sp.getY(i) - dt * (0.018 + state.disturbance * 0.04);
+        if (y < -0.14) y = 0.22;
+        sp.setY(i, y);
+      }
+      sp.needsUpdate = true;
+
+      const pU = babyPenguin.userData;
+      pU.hoverW = THREE.MathUtils.lerp(pU.hoverW, state.hoveredCreature === 'penguin' ? 1 : 0, dt * 7);
+      pU.headGroup.rotation.y = THREE.MathUtils.lerp(Math.sin(t * 1.5) * 0.14, -0.3, pU.hoverW);
+      pU.headGroup.rotation.x = THREE.MathUtils.lerp(0, -0.14, pU.hoverW);
+      pU.wings[0].rotation.z = Math.sin(t * 5.0) * 0.16 * pU.hoverW;
+      pU.wings[1].rotation.z = -Math.sin(t * 5.0) * 0.16 * pU.hoverW;
+      if (pU.bounceT >= 0) {
+        pU.bounceT += dt;
+        babyPenguin.position.y = pU.baseY + Math.sin(Math.min(1, pU.bounceT / 0.45) * Math.PI) * 0.008;
+        if (pU.bounceT > 0.45) { pU.bounceT = -1; babyPenguin.position.y = pU.baseY; }
+      }
+
+      const bU = polarBearCub.userData;
+      bU.hoverW = THREE.MathUtils.lerp(bU.hoverW, state.hoveredCreature === 'bear' ? 1 : 0, dt * 6);
+      polarBearCub.scale.set(1.0, 1.0 + Math.sin(t * 1.8) * 0.03, 1.0);
+      bU.headGroup.rotation.z = THREE.MathUtils.lerp(0, -0.18, bU.hoverW);
+      bU.headGroup.rotation.y = THREE.MathUtils.lerp(0, 0.25, bU.hoverW);
+
+      const arcAng = (climate - 0.5) * Math.PI * (2 / 3);
+      arcOrb.position.set(Math.sin(arcAng) * ARC_RADIUS, 0, -Math.cos(arcAng) * ARC_RADIUS);
+
+      const crackOut = THREE.MathUtils.smoothstep(climate, 0.5, 1.0);
+      outerFloes.forEach((f) => {
+        const d = f.userData.baseDist + crackOut * 4.5;
+        const waveY = Math.sin(t * 1.4 + f.userData.phase) * (0.12 + crackOut * 0.55);
+        f.position.set(Math.cos(f.userData.ang) * d, -0.35 + waveY + THREE.MathUtils.lerp(-0.55, 0.55, climate), 2.2 + Math.sin(f.userData.ang) * d);
+        f.rotation.z = Math.sin(t * 1.1 + f.userData.phase) * 0.08 * crackOut;
+      });
+
+      const immDiff = state.targetImmersion - state.immersion;
+      if (Math.abs(immDiff) < 0.0005) state.immersion = state.targetImmersion;
+      else state.immersion = THREE.MathUtils.lerp(state.immersion, state.targetImmersion, 1 - Math.exp(-dt * 4.5));
+
+      const imm = state.immersion;
+      SHARED.uImmersion.value = imm;
+      SHARED.uCamPos.value.copy(camera.position);
+      const roomMix = THREE.MathUtils.smoothstep(imm, 0.02, 0.30);
+      roomOpacityUniform.value = roomMix;
+      backdropGroup.userData.paneMat.opacity = roomMix * 0.65;
+      backdropGroup.userData.deskMat.opacity = roomMix * 0.48;
+
+      immersiveGroup.visible = imm > 0.015;
+      const camBlend = THREE.MathUtils.smoothstep(imm, 0.0, 0.28);
+      desktopIsland.visible = camBlend < 0.96;
+
+      if (imm <= 0.002 && state.targetImmersion === 0) {
+        if (!controls.enabled) { controls.enabled = true; controls.target.copy(state.savedTarget); }
+        desktopIsland.scale.setScalar(1.0); desktopIsland.position.y = 0;
+        if (camera.fov !== 36) { camera.fov = 36; camera.updateProjectionMatrix(); }
+        controls.update();
+      } else {
+        desktopIsland.scale.setScalar(1.0 + camBlend * 0.35);
+        desktopIsland.position.y = -camBlend * 0.14;
+        camera.position.lerpVectors(state.savedCamPos, FP_EYE_POS, camBlend);
+        const fpLook = new THREE.Vector3(FP_EYE_POS.x + Math.sin(state.fpYaw) * 20, FP_EYE_POS.y + Math.sin(state.fpPitch) * 20, FP_EYE_POS.z - Math.cos(state.fpYaw) * 20);
+        camera.lookAt(new THREE.Vector3().lerpVectors(state.savedTarget, fpLook, camBlend));
+        const targetFov = THREE.MathUtils.lerp(36, 52, camBlend);
+        if (Math.abs(camera.fov - targetFov) > 0.05) { camera.fov = targetFov; camera.updateProjectionMatrix(); }
+      }
+
+      const yrDisp = Math.round(state.year);
+      if (imm <= 0.02 && state.targetImmersion === 0) {
+        modeDot.classList.remove('immersive');
+        modeSubtitle.textContent = `${yrDisp} 年 · 桌面破晓微缩奇观`;
+        hintPill.textContent = 'Hover 小企鹅或打盹小白熊触发微灵性 · 点击冰湖泛起金色涟漪与气泡 · 双击浮岛步入 65% 破晓极地';
+      } else {
+        modeDot.classList.add('immersive');
+        modeSubtitle.textContent = `${yrDisp} 年 · ${Math.round(imm * 100)}% 混合现实极地`;
+        hintPill.textContent = '拖拽 360° 回头看书房 · 拖拽身前 120° 弧轨光珠拨动 1920–2080 · 滚轮调沉浸度';
+      }
+
+      composer.render();
+    }
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      renderer.setSize(w, h); composer.setSize(w, h); bloomPass.setSize(w, h);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

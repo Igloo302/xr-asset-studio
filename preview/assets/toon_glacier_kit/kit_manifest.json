@@ -1,0 +1,451 @@
+{
+  "name": "Storybook Toon Glacier Modular Kit",
+  "scale": "1.0 = 1 meter (XR 1:1 physical scale)",
+  "style": "KHR_materials_unlit + Inverted-Hull Colored Outline",
+  "totalAssets": 26,
+  "items": [
+    {
+      "id": "floe_hero_platform",
+      "category": "terrain",
+      "path": "terrain/floe_hero_platform.glb",
+      "pivot": "top_center",
+      "triangles": 384,
+      "sizeMeters": [
+        8.0305,
+        0.613,
+        7.6121
+      ],
+      "sizeKB": 44.6,
+      "nodes": [
+        "floe_hero_platform",
+        "floe_hero_platform"
+      ]
+    },
+    {
+      "id": "floe_medium_a",
+      "category": "terrain",
+      "path": "terrain/floe_medium_a.glb",
+      "pivot": "top_center",
+      "triangles": 120,
+      "sizeMeters": [
+        3.994,
+        0.4692,
+        3.7924
+      ],
+      "sizeKB": 16.7,
+      "nodes": [
+        "floe_medium_a",
+        "floe"
+      ]
+    },
+    {
+      "id": "floe_medium_b",
+      "category": "terrain",
+      "path": "terrain/floe_medium_b.glb",
+      "pivot": "top_center",
+      "triangles": 120,
+      "sizeMeters": [
+        3.4574,
+        0.4721,
+        3.7513
+      ],
+      "sizeKB": 16.7,
+      "nodes": [
+        "floe_medium_b",
+        "floe"
+      ]
+    },
+    {
+      "id": "floe_ice_cube",
+      "category": "terrain",
+      "path": "terrain/floe_ice_cube.glb",
+      "pivot": "bottom_center",
+      "triangles": 48,
+      "sizeMeters": [
+        1.1475,
+        0.8846,
+        1.1501
+      ],
+      "sizeKB": 8.2,
+      "nodes": [
+        "floe_ice_cube",
+        "floe_ice_cube"
+      ]
+    },
+    {
+      "id": "glacier_cliff_tall",
+      "category": "terrain",
+      "path": "terrain/glacier_cliff_tall.glb",
+      "pivot": "bottom_center",
+      "triangles": 112,
+      "sizeMeters": [
+        10.3499,
+        24.1994,
+        10.3147
+      ],
+      "sizeKB": 15.0,
+      "nodes": [
+        "glacier_cliff_tall",
+        "glacier_cliff_tall"
+      ]
+    },
+    {
+      "id": "glacier_cliff_wide",
+      "category": "terrain",
+      "path": "terrain/glacier_cliff_wide.glb",
+      "pivot": "bottom_center",
+      "triangles": 128,
+      "sizeMeters": [
+        14.5747,
+        16.6175,
+        14.5766
+      ],
+      "sizeKB": 16.7,
+      "nodes": [
+        "glacier_cliff_wide",
+        "glacier_cliff_wide"
+      ]
+    },
+    {
+      "id": "glacier_ice_arch",
+      "category": "terrain",
+      "path": "terrain/glacier_ice_arch.glb",
+      "pivot": "bottom_center",
+      "triangles": 960,
+      "sizeMeters": [
+        7.7864,
+        5.9935,
+        3.3198
+      ],
+      "sizeKB": 104.4,
+      "nodes": [
+        "glacier_ice_arch",
+        "glacier_ice_arch"
+      ]
+    },
+    {
+      "id": "icicle_cluster",
+      "category": "terrain",
+      "path": "terrain/icicle_cluster.glb",
+      "pivot": "top_center",
+      "triangles": 256,
+      "sizeMeters": [
+        1.36,
+        1.9,
+        0.72
+      ],
+      "sizeKB": 29.1,
+      "nodes": [
+        "icicle_cluster",
+        "icicle_cluster"
+      ]
+    },
+    {
+      "id": "lighthouse_striped",
+      "category": "architecture",
+      "path": "architecture/lighthouse_striped.glb",
+      "pivot": "bottom_center",
+      "triangles": 2852,
+      "sizeMeters": [
+        4.8,
+        9.35,
+        4.8
+      ],
+      "sizeKB": 307.4,
+      "nodes": [
+        "lighthouse_striped",
+        "lighthouse_body",
+        "beacon_pivot"
+      ]
+    },
+    {
+      "id": "wooden_cabin",
+      "category": "architecture",
+      "path": "architecture/wooden_cabin.glb",
+      "pivot": "bottom_center",
+      "triangles": 168,
+      "sizeMeters": [
+        3.9906,
+        4.6137,
+        3.2266
+      ],
+      "sizeKB": 23.3,
+      "nodes": [
+        "wooden_cabin",
+        "wooden_cabin"
+      ]
+    },
+    {
+      "id": "wooden_dock",
+      "category": "architecture",
+      "path": "architecture/wooden_dock.glb",
+      "pivot": "bottom_center",
+      "triangles": 464,
+      "sizeMeters": [
+        2.2394,
+        1.16,
+        4.6814
+      ],
+      "sizeKB": 52.0,
+      "nodes": [
+        "wooden_dock",
+        "wooden_dock"
+      ]
+    },
+    {
+      "id": "rope_bridge",
+      "category": "architecture",
+      "path": "architecture/rope_bridge.glb",
+      "pivot": "bottom_center",
+      "triangles": 472,
+      "sizeMeters": [
+        5.8895,
+        1.55,
+        1.5895
+      ],
+      "sizeKB": 52.8,
+      "nodes": [
+        "rope_bridge",
+        "rope_bridge"
+      ]
+    },
+    {
+      "id": "rowboat_red",
+      "category": "props",
+      "path": "props/rowboat_red.glb",
+      "pivot": "bottom_center",
+      "triangles": 696,
+      "sizeMeters": [
+        2.45,
+        0.89,
+        1.5676
+      ],
+      "sizeKB": 77.3,
+      "nodes": [
+        "rowboat_red",
+        "rowboat_red"
+      ]
+    },
+    {
+      "id": "sailboat_cream",
+      "category": "props",
+      "path": "props/sailboat_cream.glb",
+      "pivot": "bottom_center",
+      "triangles": 656,
+      "sizeMeters": [
+        3.16,
+        3.71,
+        1.62
+      ],
+      "sizeKB": 73.9,
+      "nodes": [
+        "sailboat_cream",
+        "sailboat_cream"
+      ]
+    },
+    {
+      "id": "mini_submarine",
+      "category": "props",
+      "path": "props/mini_submarine.glb",
+      "pivot": "bottom_center",
+      "triangles": 768,
+      "sizeMeters": [
+        2.75,
+        1.76,
+        1.35
+      ],
+      "sizeKB": 84.1,
+      "nodes": [
+        "mini_submarine",
+        "mini_submarine"
+      ]
+    },
+    {
+      "id": "weather_buoy",
+      "category": "props",
+      "path": "props/weather_buoy.glb",
+      "pivot": "bottom_center",
+      "triangles": 304,
+      "sizeMeters": [
+        1.197,
+        1.8775,
+        1.1761
+      ],
+      "sizeKB": 35.2,
+      "nodes": [
+        "weather_buoy",
+        "weather_buoy"
+      ]
+    },
+    {
+      "id": "sea_level_gauge",
+      "category": "props",
+      "path": "props/sea_level_gauge.glb",
+      "pivot": "bottom_center",
+      "triangles": 72,
+      "sizeMeters": [
+        0.4369,
+        3.2058,
+        0.3686
+      ],
+      "sizeKB": 10.6,
+      "nodes": [
+        "sea_level_gauge",
+        "sea_level_gauge"
+      ]
+    },
+    {
+      "id": "lantern_post",
+      "category": "props",
+      "path": "props/lantern_post.glb",
+      "pivot": "bottom_center",
+      "triangles": 608,
+      "sizeMeters": [
+        0.8879,
+        1.688,
+        0.84
+      ],
+      "sizeKB": 68.0,
+      "nodes": [
+        "lantern_post",
+        "lantern_post"
+      ]
+    },
+    {
+      "id": "supply_crate_stack",
+      "category": "props",
+      "path": "props/supply_crate_stack.glb",
+      "pivot": "bottom_center",
+      "triangles": 144,
+      "sizeMeters": [
+        1.2856,
+        1.1154,
+        0.7858
+      ],
+      "sizeKB": 18.3,
+      "nodes": [
+        "supply_crate_stack",
+        "supply_crate_stack"
+      ]
+    },
+    {
+      "id": "polar_bear_cub",
+      "category": "characters_nature",
+      "path": "characters_nature/polar_bear_cub.glb",
+      "pivot": "bottom_center",
+      "triangles": 4752,
+      "sizeMeters": [
+        0.6899,
+        1.034,
+        0.7115
+      ],
+      "sizeKB": 507.1,
+      "nodes": [
+        "polar_bear_cub",
+        "polar_bear_cub"
+      ]
+    },
+    {
+      "id": "baby_penguin",
+      "category": "characters_nature",
+      "path": "characters_nature/baby_penguin.glb",
+      "pivot": "bottom_center",
+      "triangles": 1832,
+      "sizeMeters": [
+        0.5596,
+        0.702,
+        0.4313
+      ],
+      "sizeKB": 197.3,
+      "nodes": [
+        "baby_penguin",
+        "baby_penguin"
+      ]
+    },
+    {
+      "id": "arctic_pine_snowy",
+      "category": "characters_nature",
+      "path": "characters_nature/arctic_pine_snowy.glb",
+      "pivot": "bottom_center",
+      "triangles": 448,
+      "sizeMeters": [
+        2.4024,
+        3.5761,
+        2.4024
+      ],
+      "sizeKB": 52.2,
+      "nodes": [
+        "arctic_pine_snowy",
+        "arctic_pine_snowy"
+      ]
+    },
+    {
+      "id": "waterfall_stream",
+      "category": "fx",
+      "path": "fx/waterfall_stream.glb",
+      "pivot": "bottom_center",
+      "triangles": 244,
+      "sizeMeters": [
+        4.5,
+        12.4,
+        3.7
+      ],
+      "sizeKB": 28.7,
+      "nodes": [
+        "waterfall_stream",
+        "waterfall_stream"
+      ]
+    },
+    {
+      "id": "water_ripples_ring",
+      "category": "fx",
+      "path": "fx/water_ripples_ring.glb",
+      "pivot": "bottom_center",
+      "triangles": 1152,
+      "sizeMeters": [
+        3.16,
+        0.0779,
+        3.16
+      ],
+      "sizeKB": 122.8,
+      "nodes": [
+        "water_ripples_ring",
+        "water_ripples_ring"
+      ]
+    },
+    {
+      "id": "aurora_ribbon",
+      "category": "fx",
+      "path": "fx/aurora_ribbon.glb",
+      "pivot": "center",
+      "triangles": 20,
+      "sizeMeters": [
+        24.76,
+        2.955,
+        8.8243
+      ],
+      "sizeKB": 3.5,
+      "nodes": [
+        "aurora_ribbon",
+        "aurora_ribbon"
+      ]
+    },
+    {
+      "id": "sparkle_star",
+      "category": "fx",
+      "path": "fx/sparkle_star.glb",
+      "pivot": "center",
+      "triangles": 16,
+      "sizeMeters": [
+        0.9,
+        0.9,
+        0.099
+      ],
+      "sizeKB": 2.9,
+      "nodes": [
+        "sparkle_star",
+        "sparkle_star"
+      ]
+    }
+  ]
+}

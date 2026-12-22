@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>极地立体纸雕灯 · Paper-Cut Glacier Lightbox</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1614;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #f4efe6;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      cursor: grab;
+    }
+    canvas:active { cursor: grabbing; }
+
+    .hud-top-left {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .title-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(24, 20, 18, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 240, 220, 0.14);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #faf5ec;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .title-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffba5a;
+      box-shadow: 0 0 10px #ffba5a;
+      transition: background 0.4s, box-shadow 0.4s;
+    }
+    .title-dot.dormant {
+      background: #9ea8b0;
+      box-shadow: none;
+    }
+
+    .subtitle {
+      padding-left: 6px;
+      font-size: 11px;
+      color: rgba(244, 239, 230, 0.68);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-panel {
+      position: fixed;
+      right: 18px;
+      top: 18px;
+      width: 286px;
+      padding: 16px;
+      border-radius: 16px;
+      background: rgba(22, 19, 17, 0.78);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 240, 220, 0.14);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 10;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(250, 245, 236, 0.88);
+    }
+
+    .control-value {
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: #ffca7a;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #faf5ec;
+      border: 2px solid #ffba5a;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 240, 220, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #faf5ec;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 210, 140, 0.4);
+    }
+    button.active {
+      background: rgba(255, 186, 90, 0.22);
+      border-color: rgba(255, 186, 90, 0.65);
+      color: #ffd89b;
+    }
+
+    .era-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: rgba(244, 239, 230, 0.52);
+      margin-top: -2px;
+    }
+
+    .fps-badge {
+      position: fixed;
+      left: 18px;
+      bottom: 16px;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: rgba(244, 239, 230, 0.55);
+      pointer-events: none;
+      z-index: 10;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-top-left">
+    <div class="title-badge">
+      <span id="status-dot" class="title-dot"></span>
+      <span>极地立体纸雕灯 · Paper-Cut Glacier</span>
+    </div>
+    <div class="subtitle">拖拽旋转至侧面 45° 观察 2.2mm 白边卡纸与夹层暖光 · 点击摆件切换休眠/唤醒</div>
+  </div>
+
+  <div class="hud-panel">
+    <div class="control-group">
+      <div class="control-header">
+        <span>纸雕灯状态</span>
+        <span id="mode-label" class="control-value">水彩暖光唤醒</span>
+      </div>
+      <div class="btn-row">
+        <button id="btn-wake" class="active">水彩暖光唤醒</button>
+        <button id="btn-dormant">素白纸雕休眠</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>立体书翻起 (Pop-Up Fold)</span>
+        <span id="fold-label" class="control-value">100%</span>
+      </div>
+      <input id="slider-fold" type="range" min="0" max="100" value="100" step="1" />
+      <div class="btn-row">
+        <button id="btn-play-popup">播放弹起动画</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>融冰年代 (Ice Melt Era)</span>
+        <span id="era-label" class="control-value">2026</span>
+      </div>
+      <input id="slider-era" type="range" min="1920" max="2080" value="2026" step="1" />
+      <div class="era-ticks">
+        <span>1920 盛冰</span>
+        <span>2026 当下</span>
+        <span>2080 消融</span>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>环境背景</span>
+      </div>
+      <div class="btn-row">
+        <button id="btn-bg-desk" class="active">暖木书房桌面</button>
+        <button id="btn-bg-space">深空暗调</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="fps-badge" class="fps-badge">60 FPS</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // -------------------------------------------------------------------------
+    // 1. Renderer, Scene & Camera
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.22;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xefe6d8);
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.01, 20);
+    // Match reference 3/4 side angle: shows stacked white paper edges on the right & front icicle glow
+    camera.position.set(0.22, 0.16, 0.27);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.065, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 0.16;
+    controls.maxDistance = 0.95;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.update();
+
+    // -------------------------------------------------------------------------
+    // 2. Procedural Textures (Watercolor Cotton Paper, Walnut Wood, Vellum Aurora)
+    // -------------------------------------------------------------------------
+    function createWatercolorPaperTexture({
+      topColor = '#FAF7F0',
+      midColor = '#CBECEB',
+      bottomColor = '#7ECBD4',
+      inkColor = 'rgba(72, 114, 134, 0.22)',
+      creaseLines = []
+    } = {}) {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Vertical watercolor wash gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, size);
+      grad.addColorStop(0.0, topColor);
+      grad.addColorStop(0.52, midColor);
+      grad.addColorStop(1.0, bottomColor);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      // Soft watercolor pigment blooms
+      for (let i = 0; i < 18; i++) {
+        const cx = Math.random() * size;
+        const cy = Math.random() * size;
+        const r = 45 + Math.random() * 110;
+        const bloom = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+        bloom.addColorStop(0, i % 2 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(90,165,180,0.09)');
+        bloom.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = bloom;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Cotton paper fiber noise
+      const imgData = ctx.getImageData(0, 0, size, size);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const grain = (Math.random() - 0.5) * 14;
+        data[i] = Math.min(255, Math.max(0, data[i] + grain));
+        data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + grain));
+        data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + grain));
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      // Subtle cotton fiber hairs
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = 0.7;
+      for (let i = 0; i < 240; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const ang = Math.random() * Math.PI * 2;
+        const len = 4 + Math.random() * 10;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+
+      // Pale ink-blue ridge / fold crease lines
+      ctx.strokeStyle = inkColor;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      for (const line of creaseLines) {
+        ctx.beginPath();
+        line.forEach(([nx, ny], idx) => {
+          const px = nx * size;
+          const py = (1 - ny) * size;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createWalnutTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#3b261a';
+      ctx.fillRect(0, 0, size, size);
+
+      for (let y = 0; y < size; y += 2) {
+        const wave = Math.sin(y * 0.035) * 14 + Math.sin(y * 0.11) * 5;
+        const alpha = 0.06 + (Math.sin(y * 0.08 + wave * 0.05) + 1) * 0.06;
+        ctx.strokeStyle = y % 4 === 0 ? `rgba(26, 14, 8, ${alpha})` : `rgba(92, 60, 40, ${alpha * 0.8})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(size * 0.33, y + wave * 0.4, size * 0.66, y - wave * 0.4, size, y);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createVellumAuroraTexture() {
+      const w = 512, h = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0.0, 'rgba(130, 235, 220, 0.0)');
+      grad.addColorStop(0.2, 'rgba(130, 235, 220, 0.75)');
+      grad.addColorStop(0.55, 'rgba(240, 175, 215, 0.85)');
+      grad.addColorStop(0.85, 'rgba(145, 225, 235, 0.65)');
+      grad.addColorStop(1.0, 'rgba(145, 225, 235, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Soft vertical feathering
+      ctx.globalCompositeOperation = 'destination-in';
+      const vGrad = ctx.createLinearGradient(0, 0, 0, h);
+      vGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
+      vGrad.addColorStop(0.25, 'rgba(0,0,0,0.9)');
+      vGrad.addColorStop(0.75, 'rgba(0,0,0,0.9)');
+      vGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+      ctx.fillStyle = vGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Core Paper-Craft Factory: createPaperLayer(shape, options)
+    // -------------------------------------------------------------------------
+    const crispWhiteEdgeMat = new THREE.MeshStandardMaterial({
+      color: 0xf6f2e9,
+      roughness: 0.92,
+      metalness: 0.0
+    });
+
+    const paperMaterials = []; // Track for dormant <-> wake transitions
+
+    function normalizeShapeUVs(geometry) {
+      geometry.computeBoundingBox();
+      const { min, max } = geometry.boundingBox;
+      const dx = Math.max(max.x - min.x, 1e-5);
+      const dy = Math.max(max.y - min.y, 1e-5);
+      const pos = geometry.attributes.position;
+      const uv = geometry.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const u = (pos.getX(i) - min.x) / dx;
+        const v = (pos.getY(i) - min.y) / dy;
+        uv.setXY(i, u, v);
+      }
+      uv.needsUpdate = true;
+    }
+
+    function createPaperLayer(shape, {
+      thickness = 0.0022,
+      palette = {},
+      creaseLines = [],
+      roughness = 0.90
+    } = {}) {
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: thickness,
+        bevelEnabled: true,
+        bevelThickness: 0.00035,
+        bevelSize: 0.00025,
+        bevelSegments: 2,
+        curveSegments: 24
+      });
+      // Center thickness around z = 0
+      geo.translate(0, 0, -thickness * 0.5);
+      normalizeShapeUVs(geo);
+
+      const tex = createWatercolorPaperTexture({ ...palette, creaseLines });
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        color: 0xffffff,
+        roughness,
+        metalness: 0.0
+      });
+
+      // Inject uWake uniform to smoothly blend between pure white cardstock (#F7F4EC) and watercolor
+      frontMat.userData.uWake = { value: 1.0 };
+      frontMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uWake = frontMat.userData.uWake;
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            '#include <common>\nuniform float uWake;'
+          )
+          .replace(
+            '#include <map_fragment>',
+            `#ifdef USE_MAP
+              vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+              vec3 dormantWhite = vec3(0.968, 0.956, 0.925);
+              sampledDiffuseColor.rgb = mix(dormantWhite, sampledDiffuseColor.rgb, uWake);
+              diffuseColor *= sampledDiffuseColor;
+            #endif`
+          );
+      };
+
+      paperMaterials.push(frontMat);
+
+      const mesh = new THREE.Mesh(geo, [frontMat, crispWhiteEdgeMat]);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Diorama Root & Walnut Wood Base (0.28m x 0.22m)
+    // -------------------------------------------------------------------------
+    const diorama = new THREE.Group();
+    scene.add(diorama);
+
+    // Study Desk Surface (warm honey-oak wood like reference)
+    const deskGeo = new THREE.PlaneGeometry(3.2, 3.2);
+    const deskMat = new THREE.MeshStandardMaterial({
+      map: createWalnutTexture(),
+      color: 0xd6b084,
+      roughness: 0.72,
+      metalness: 0.02
+    });
+    const deskMesh = new THREE.Mesh(deskGeo, deskMat);
+    deskMesh.rotation.x = -Math.PI / 2;
+    deskMesh.position.y = -0.022;
+    deskMesh.receiveShadow = true;
+    scene.add(deskMesh);
+
+    // Walnut Base
+    const baseShape = new THREE.Shape();
+    const bw = 0.28, bd = 0.22, br = 0.012;
+    baseShape.moveTo(-bw / 2 + br, -bd / 2);
+    baseShape.lineTo(bw / 2 - br, -bd / 2);
+    baseShape.quadraticCurveTo(bw / 2, -bd / 2, bw / 2, -bd / 2 + br);
+    baseShape.lineTo(bw / 2, bd / 2 - br);
+    baseShape.quadraticCurveTo(bw / 2, bd / 2, bw / 2 - br, bd / 2);
+    baseShape.lineTo(-bw / 2 + br, bd / 2);
+    baseShape.quadraticCurveTo(-bw / 2, bd / 2, -bw / 2, bd / 2 - br);
+    baseShape.lineTo(-bw / 2, -bd / 2 + br);
+    baseShape.quadraticCurveTo(-bw / 2, -bd / 2, -bw / 2 + br, -bd / 2);
+
+    const baseGeo = new THREE.ExtrudeGeometry(baseShape, {
+      depth: 0.019,
+      bevelEnabled: true,
+      bevelThickness: 0.0015,
+      bevelSize: 0.0015,
+      bevelSegments: 3
+    });
+    baseGeo.rotateX(Math.PI / 2);
+    const walnutMat = new THREE.MeshStandardMaterial({
+      map: createWalnutTexture(),
+      color: 0xffffff,
+      roughness: 0.65,
+      metalness: 0.05
+    });
+    const woodBase = new THREE.Mesh(baseGeo, walnutMat);
+    woodBase.position.y = -0.0015;
+    woodBase.castShadow = true;
+    woodBase.receiveShadow = true;
+    diorama.add(woodBase);
+
+    // Translucent Pale-Cyan Acrylic Top Inlay
+    const acrylicGeo = new THREE.BoxGeometry(0.256, 0.0025, 0.196);
+    const acrylicMat = new THREE.MeshStandardMaterial({
+      color: 0xb7e4ea,
+      roughness: 0.22,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.55
+    });
+    const acrylicInlay = new THREE.Mesh(acrylicGeo, acrylicMat);
+    acrylicInlay.position.y = 0.0005;
+    acrylicInlay.receiveShadow = true;
+    diorama.add(acrylicInlay);
+
+    // 7 Carved Slots on the Base
+    const slotPositionsZ = [0.082, 0.048, 0.015, -0.018, -0.050, -0.080];
+    const slotMat = new THREE.MeshStandardMaterial({ color: 0x1b110b, roughness: 0.9 });
+    slotPositionsZ.forEach((sz) => {
+      const slot = new THREE.Mesh(new THREE.BoxGeometry(0.242, 0.0012, 0.0042), slotMat);
+      slot.position.set(0, 0.0015, sz);
+      diorama.add(slot);
+    });
+
+    // -------------------------------------------------------------------------
+    // 5. Pop-Up Layers (7 Layers)
+    // -------------------------------------------------------------------------
+    const popUpPivots = []; // { pivot, delay, maxEraFold }
+
+    function makePivot(z, delay, maxEraFold = 0) {
+      const pivot = new THREE.Group();
+      pivot.position.set(0, 0.002, z);
+      diorama.add(pivot);
+      popUpPivots.push({ pivot, delay, maxEraFold });
+      return pivot;
+    }
+
+    // --- Layer 1: Front Jagged Snow Cliffs + Central Arched Icicle Window (z = +0.082m) ---
+    const l1Shape = new THREE.Shape();
+    l1Shape.moveTo(-0.122, 0);
+    l1Shape.lineTo(-0.122, 0.056);
+    l1Shape.lineTo(-0.095, 0.068);
+    l1Shape.lineTo(-0.068, 0.044);
+    l1Shape.lineTo(-0.042, 0.052);
+    l1Shape.lineTo(0.0, 0.038);
+    l1Shape.lineTo(0.042, 0.054);
+    l1Shape.lineTo(0.072, 0.042);
+    l1Shape.lineTo(0.098, 0.064);
+    l1Shape.lineTo(0.122, 0.050);
+    l1Shape.lineTo(0.122, 0);
+    l1Shape.closePath();
+
+    // Central arched icicle cutout window
+    const archHole = new THREE.Path();
+    archHole.moveTo(-0.048, 0.005);
+    archHole.lineTo(-0.048, 0.022);
+    archHole.quadraticCurveTo(-0.025, 0.036, 0, 0.024);
+    archHole.quadraticCurveTo(0.025, 0.036, 0.048, 0.022);
+    archHole.lineTo(0.048, 0.005);
+    archHole.closePath();
+    l1Shape.holes.push(archHole);
+
+    const p1 = makePivot(0.082, 0.0);
+    p1.add(createPaperLayer(l1Shape, {
+      palette: { topColor: '#FAF7F0', midColor: '#DDF2F2', bottomColor: '#9ED6DF' },
+      creaseLines: [[[0.11, 0.85], [0.22, 0.55]], [[0.80, 0.82], [0.72, 0.52]]]
+    }));
+
+    // --- Layer 2: Ice Lake & 5 Paper-Cut Penguins (z = +0.048m) ---
+    const p2 = makePivot(0.048, 0.06);
+    const lakePlatformShape = new THREE.Shape();
+    lakePlatformShape.moveTo(-0.120, 0);
+    lakePlatformShape.lineTo(-0.120, 0.022);
+    lakePlatformShape.lineTo(-0.075, 0.028);
+    lakePlatformShape.lineTo(-0.020, 0.018);
+    lakePlatformShape.lineTo(0.045, 0.025);
+    lakePlatformShape.lineTo(0.120, 0.020);
+    lakePlatformShape.lineTo(0.120, 0);
+    lakePlatformShape.closePath();
+    p2.add(createPaperLayer(lakePlatformShape, {
+      palette: { topColor: '#FAF7F0', midColor: '#CBECEB', bottomColor: '#7ECBD4' }
+    }));
+
+    // Horizontal Ice Shelf Deck with Front Icicle Lip (matches reference overhang)
+    const shelfShape = new THREE.Shape();
+    shelfShape.moveTo(-0.118, 0.032);
+    shelfShape.lineTo(0.118, 0.032);
+    shelfShape.lineTo(0.118, 0.038);
+    shelfShape.lineTo(-0.118, 0.038);
+    shelfShape.closePath();
+    const shelfDeck = createPaperLayer(shelfShape, {
+      thickness: 0.056,
+      palette: { topColor: '#FCFBF7', midColor: '#F3F7F7', bottomColor: '#DCEEEF' }
+    });
+    shelfDeck.rotation.x = Math.PI / 2;
+    shelfDeck.position.set(0, 0.034, 0.054);
+    p2.add(shelfDeck);
+
+    // Front-edge hanging icicles under the ice shelf
+    const icicleLipShape = new THREE.Shape();
+    icicleLipShape.moveTo(-0.105, 0.034);
+    icicleLipShape.lineTo(0.105, 0.034);
+    icicleLipShape.lineTo(0.085, 0.027);
+    icicleLipShape.lineTo(0.055, 0.033);
+    icicleLipShape.lineTo(0.028, 0.022);
+    icicleLipShape.lineTo(0.005, 0.032);
+    icicleLipShape.lineTo(-0.022, 0.019);
+    icicleLipShape.lineTo(-0.050, 0.031);
+    icicleLipShape.lineTo(-0.078, 0.025);
+    icicleLipShape.closePath();
+    const icicleLip = createPaperLayer(icicleLipShape, {
+      thickness: 0.0018,
+      palette: { topColor: '#FFFFFF', midColor: '#E5F5F7', bottomColor: '#BBE4EA' }
+    });
+    icicleLip.position.z = 0.032;
+    p2.add(icicleLip);
+
+    // Horizontal Ice Lake Sheet on Top of Shelf
+    const lakeDiscGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.0018, 36);
+    const lakeDiscMat = new THREE.MeshStandardMaterial({
+      map: createWatercolorPaperTexture({ topColor: '#E5F8FA', midColor: '#9EDCE6', bottomColor: '#6CB8CA' }),
+      roughness: 0.65,
+      metalness: 0.05
+    });
+    const lakeDisc = new THREE.Mesh(lakeDiscGeo, lakeDiscMat);
+    lakeDisc.position.set(-0.012, 0.0365, 0.054);
+    lakeDisc.scale.set(1.32, 1, 0.42);
+    lakeDisc.receiveShadow = true;
+    diorama.add(lakeDisc);
+
+    // 5 Extruded 1.8mm Paper-Cut Penguins
+    function createPenguinShape(scale = 1) {
+      const s = new THREE.Shape();
+      s.moveTo(-0.0055 * scale, 0);
+      s.lineTo(-0.0065 * scale, 0.009 * scale);
+      s.quadraticCurveTo(-0.005 * scale, 0.017 * scale, 0, 0.019 * scale);
+      s.quadraticCurveTo(0.0055 * scale, 0.017 * scale, 0.006 * scale, 0.013 * scale);
+      s.lineTo(0.0095 * scale, 0.0125 * scale); // beak
+      s.lineTo(0.006 * scale, 0.0105 * scale);
+      s.lineTo(0.0065 * scale, 0.003 * scale);
+      s.lineTo(0.0055 * scale, 0);
+      s.closePath();
+      return s;
+    }
+
+    const penguinPlacements = [
+      { x: -0.072, z: 0.058, scale: 1.05, rotY: 0.25 },
+      { x: -0.056, z: 0.055, scale: 0.85, rotY: -0.15 },
+      { x: -0.044, z: 0.060, scale: 0.72, rotY: 0.1 },
+      { x: 0.042, z: 0.054, scale: 1.0, rotY: -0.35 },
+      { x: 0.057, z: 0.057, scale: 0.82, rotY: -0.2 }
+    ];
+    penguinPlacements.forEach((cfg, idx) => {
+      const pPivot = makePivot(cfg.z, 0.08 + idx * 0.015);
+      pPivot.position.set(cfg.x, 0.036, cfg.z);
+      const pMesh = createPaperLayer(createPenguinShape(cfg.scale), {
+        thickness: 0.0018,
+        palette: { topColor: '#3a4b5c', midColor: '#506478', bottomColor: '#283645' }
+      });
+      pMesh.rotation.y = cfg.rotY;
+      pPivot.add(pMesh);
+    });
+
+    // --- Layer 3: Lighthouse & Reef (z = +0.015m) ---
+    const p3 = makePivot(0.015, 0.12);
+    const reefShape = new THREE.Shape();
+    reefShape.moveTo(-0.118, 0);
+    reefShape.lineTo(-0.118, 0.036);
+    reefShape.lineTo(-0.082, 0.048);
+    reefShape.lineTo(-0.038, 0.030);
+    reefShape.lineTo(0.018, 0.034);
+    reefShape.lineTo(0.055, 0.056);
+    reefShape.lineTo(0.095, 0.064);
+    reefShape.lineTo(0.118, 0.042);
+    reefShape.lineTo(0.118, 0);
+    reefShape.closePath();
+    p3.add(createPaperLayer(reefShape, {
+      palette: { topColor: '#7b93a4', midColor: '#4e687a', bottomColor: '#314654' }
+    }));
+
+    // Miniature Cardstock Lighthouse on Right Reef
+    const lhGroup = new THREE.Group();
+    lhGroup.position.set(0.075, 0.058, 0.002);
+    p3.add(lhGroup);
+
+    const lhTowerShape = new THREE.Shape();
+    lhTowerShape.moveTo(-0.010, 0);
+    lhTowerShape.lineTo(-0.007, 0.044);
+    lhTowerShape.lineTo(0.007, 0.044);
+    lhTowerShape.lineTo(0.010, 0);
+    lhTowerShape.closePath();
+    lhGroup.add(createPaperLayer(lhTowerShape, {
+      thickness: 0.0024,
+      palette: { topColor: '#FAF5EB', midColor: '#E5CEB3', bottomColor: '#C49A76' }
+    }));
+
+    // Lantern Room (glowing warm yellow)
+    const lanternMat = new THREE.MeshStandardMaterial({
+      color: 0xffe4a0,
+      emissive: 0xffb347,
+      emissiveIntensity: 2.2,
+      roughness: 0.3
+    });
+    const lanternMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.010, 12), lanternMat);
+    lanternMesh.position.y = 0.049;
+    lhGroup.add(lanternMesh);
+
+    const lhRoof = new THREE.Mesh(
+      new THREE.ConeGeometry(0.0085, 0.009, 12),
+      new THREE.MeshStandardMaterial({ color: 0x9c4a3b, roughness: 0.85 })
+    );
+    lhRoof.position.y = 0.0585;
+    lhGroup.add(lhRoof);
+
+    // --- Layer 4–6: Mid to Far Glacier Peaks (Left-high to Right-low silhouette) ---
+    const peakConfigs = [
+      {
+        z: -0.018, delay: 0.18, maxEraFold: 0.38,
+        pts: [[-0.120, 0], [-0.120, 0.088], [-0.082, 0.118], [-0.042, 0.072], [-0.005, 0.086], [0.045, 0.056], [0.095, 0.068], [0.120, 0.052], [0.120, 0]],
+        palette: { topColor: '#FAF7F0', midColor: '#CBECEB', bottomColor: '#86CFD9' }
+      },
+      {
+        z: -0.050, delay: 0.24, maxEraFold: 0.72,
+        pts: [[-0.120, 0], [-0.120, 0.096], [-0.075, 0.142], [-0.028, 0.092], [0.018, 0.114], [0.065, 0.072], [0.105, 0.086], [0.120, 0.068], [0.120, 0]],
+        palette: { topColor: '#FCFBF7', midColor: '#DCF3F2', bottomColor: '#A2DCE3' }
+      },
+      {
+        z: -0.080, delay: 0.30, maxEraFold: 1.15,
+        pts: [[-0.120, 0], [-0.120, 0.105], [-0.062, 0.162], [-0.015, 0.112], [0.035, 0.132], [0.082, 0.092], [0.120, 0.102], [0.120, 0]],
+        palette: { topColor: '#FFFFFF', midColor: '#E7F6F6', bottomColor: '#BCE6EC' }
+      }
+    ];
+
+    peakConfigs.forEach((cfg) => {
+      const p = makePivot(cfg.z, cfg.delay, cfg.maxEraFold);
+      const s = new THREE.Shape();
+      cfg.pts.forEach(([x, y], i) => (i === 0 ? s.moveTo(x, y) : s.lineTo(x, y)));
+      s.closePath();
+      p.add(createPaperLayer(s, { palette: cfg.palette }));
+    });
+
+    // --- Layer 7: 2 Suspended Vellum Aurora Ribbons ---
+    const auroraMat = new THREE.MeshStandardMaterial({
+      map: createVellumAuroraTexture(),
+      transparent: true,
+      opacity: 0.58,
+      roughness: 0.45,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      emissive: new THREE.Color(0x68d8d0),
+      emissiveIntensity: 0.35
+    });
+
+    function createAuroraRibbon(yBase, zBase, amp, phase) {
+      const geo = new THREE.PlaneGeometry(0.24, 0.032, 36, 4);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const zWave = Math.sin(x * 22 + phase) * amp;
+        const yWave = Math.cos(x * 16 + phase) * 0.008;
+        pos.setZ(i, zWave);
+        pos.setY(i, pos.getY(i) + yWave);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, auroraMat);
+      mesh.position.set(0, yBase, zBase);
+      mesh.rotation.x = -0.18;
+      diorama.add(mesh);
+      return mesh;
+    }
+
+    const aurora1 = createAuroraRibbon(0.148, -0.048, 0.018, 0.0);
+    const aurora2 = createAuroraRibbon(0.162, -0.072, 0.022, 1.8);
+
+    // -------------------------------------------------------------------------
+    // 6. Inter-Layer Warm PointLights & Studio Lighting
+    // -------------------------------------------------------------------------
+    const ambientLight = new THREE.HemisphereLight(0xffffff, 0xd8c3a8, 1.35);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff9f0, 2.2);
+    keyLight.position.set(-0.32, 0.58, 0.36);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 0.1;
+    keyLight.shadow.camera.far = 1.5;
+    keyLight.shadow.camera.left = -0.25;
+    keyLight.shadow.camera.right = 0.25;
+    keyLight.shadow.camera.top = 0.25;
+    keyLight.shadow.camera.bottom = -0.25;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    // 3 Warm-Gold PointLights (#FFBA5A) tucked between paper layers
+    function makeInterlayerLight(x, y, z, intensity, distance) {
+      const light = new THREE.PointLight(0xffba5a, intensity, distance, 1.6);
+      light.position.set(x, y, z);
+      light.castShadow = true;
+      light.shadow.mapSize.set(512, 512);
+      light.shadow.bias = -0.0015;
+      light.shadow.normalBias = 0.002;
+      diorama.add(light);
+      return light;
+    }
+
+    const warmLightFront = makeInterlayerLight(0.0, 0.022, 0.064, 0.16, 0.24);
+    const warmLightMid = makeInterlayerLight(-0.02, 0.052, -0.002, 0.22, 0.28);
+    const warmLightLighthouse = makeInterlayerLight(0.075, 0.108, 0.017, 0.14, 0.22);
+    const interlayerLights = [
+      { light: warmLightFront, base: 0.16 },
+      { light: warmLightMid, base: 0.22 },
+      { light: warmLightLighthouse, base: 0.14 }
+    ];
+
+    // -------------------------------------------------------------------------
+    // 7. Interactive State: Wake/Dormant, Pop-Up Fold, Era Melt, Background
+    // -------------------------------------------------------------------------
+    let isAwake = true;
+    let wakeProgress = 1.0;
+    let foldPercent = 1.0; // 0..1
+    let eraYear = 2026;
+    let isPlayingPopup = false;
+    let popupAnimTime = 0;
+
+    const btnWake = document.getElementById('btn-wake');
+    const btnDormant = document.getElementById('btn-dormant');
+    const modeLabel = document.getElementById('mode-label');
+    const statusDot = document.getElementById('status-dot');
+    const sliderFold = document.getElementById('slider-fold');
+    const foldLabel = document.getElementById('fold-label');
+    const btnPlayPopup = document.getElementById('btn-play-popup');
+    const sliderEra = document.getElementById('slider-era');
+    const eraLabel = document.getElementById('era-label');
+    const btnBgDesk = document.getElementById('btn-bg-desk');
+    const btnBgSpace = document.getElementById('btn-bg-space');
+
+    function setAwake(awake) {
+      isAwake = awake;
+      btnWake.classList.toggle('active', awake);
+      btnDormant.classList.toggle('active', !awake);
+      modeLabel.textContent = awake ? '水彩暖光唤醒' : '素白纸雕休眠';
+      statusDot.classList.toggle('dormant', !awake);
+    }
+
+    btnWake.addEventListener('click', () => setAwake(true));
+    btnDormant.addEventListener('click', () => setAwake(false));
+
+    sliderFold.addEventListener('input', (e) => {
+      isPlayingPopup = false;
+      foldPercent = Number(e.target.value) / 100;
+      foldLabel.textContent = `${e.target.value}%`;
+    });
+
+    btnPlayPopup.addEventListener('click', () => {
+      isPlayingPopup = true;
+      popupAnimTime = 0;
+      foldPercent = 0;
+    });
+
+    sliderEra.addEventListener('input', (e) => {
+      eraYear = Number(e.target.value);
+      eraLabel.textContent = `${eraYear}`;
+    });
+
+    btnBgDesk.addEventListener('click', () => {
+      btnBgDesk.classList.add('active');
+      btnBgSpace.classList.remove('active');
+      scene.background.set(0xefe6d8);
+      deskMesh.visible = true;
+    });
+
+    btnBgSpace.addEventListener('click', () => {
+      btnBgSpace.classList.add('active');
+      btnBgDesk.classList.remove('active');
+      scene.background.set(0x090d14);
+      deskMesh.visible = false;
+    });
+
+    // Click diorama to toggle Dormant <-> Awake
+    const raycaster = new THREE.Raycaster();
+    const pointerDownPos = new THREE.Vector2();
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos.set(e.clientX, e.clientY);
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 5) return; // Ignore orbit drags
+      const ndc = new THREE.Vector2(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(diorama, true);
+      if (hits.length > 0) setAwake(!isAwake);
+    });
+
+    // Optional WebXR debug rig if present in repo
+    import('./shared/webxr-debug-rig.js')
+      .then((mod) => mod.attachWebXRDebugRig?.({ renderer, scene, camera }))
+      .catch(() => { /* Standalone preview without shared WebXR rig */ });
+
+    // -------------------------------------------------------------------------
+    // 8. Animation Loop & FPS Counter
+    // -------------------------------------------------------------------------
+    function easeOutBack(t) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    const clock = new THREE.Clock();
+    const fpsBadge = document.getElementById('fps-badge');
+    let frameCount = 0;
+    let fpsTimer = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // FPS counter
+      frameCount++;
+      fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        fpsBadge.textContent = `${Math.round(frameCount / fpsTimer)} FPS`;
+        frameCount = 0;
+        fpsTimer = 0;
+      }
+
+      // Smooth wake/dormant transition
+      const targetWake = isAwake ? 1.0 : 0.0;
+      wakeProgress += (targetWake - wakeProgress) * Math.min(1, dt * 4.5);
+      for (const mat of paperMaterials) {
+        mat.userData.uWake.value = wakeProgress;
+      }
+
+      // Era melt factor (0 at 1920..2026, ramping 0->1 from 2026->2080)
+      const meltT = Math.max(0, (eraYear - 2026) / (2080 - 2026));
+      const warmColor = new THREE.Color(0xffba5a);
+      const coolColor = new THREE.Color(0x7ac7d8);
+      const activeLightColor = warmColor.clone().lerp(coolColor, meltT * 0.75);
+
+      interlayerLights.forEach((item, idx) => {
+        const flicker = 1 + Math.sin(elapsed * 2.2 + idx * 1.7) * 0.04;
+        item.light.intensity = item.base * wakeProgress * flicker * (1 - meltT * 0.35);
+        item.light.color.copy(activeLightColor);
+      });
+      lanternMat.emissiveIntensity = 2.2 * wakeProgress;
+
+      // Lake expansion & Aurora fade with era
+      const lakeScale = 1 + meltT * 0.24;
+      lakeDisc.scale.set(1.35 * lakeScale, 1, 0.42 * lakeScale);
+      auroraMat.opacity = 0.58 * wakeProgress * (1 - meltT * 0.65);
+
+      // Gentle aurora breathing
+      aurora1.position.y = 0.148 + Math.sin(elapsed * 0.9) * 0.004;
+      aurora2.position.y = 0.162 + Math.cos(elapsed * 0.75) * 0.004;
+
+      // Pop-Up animation playback
+      if (isPlayingPopup) {
+        popupAnimTime += dt;
+        const raw = Math.min(popupAnimTime / 1.45, 1.0);
+        foldPercent = raw;
+        sliderFold.value = Math.round(raw * 100);
+        foldLabel.textContent = `${sliderFold.value}%`;
+        if (raw >= 1.0) isPlayingPopup = false;
+      }
+
+      // Apply pop-up fold + era rear-peak fold to each layer pivot
+      popUpPivots.forEach(({ pivot, delay, maxEraFold }) => {
+        const localT = THREE.MathUtils.clamp((foldPercent - delay * 0.45) / (1 - delay * 0.45), 0, 1);
+        const eased = easeOutBack(localT);
+        const popAngle = -Math.PI * 0.5 * (1 - eased);
+        const eraAngle = -maxEraFold * meltT;
+        pivot.rotation.x = popAngle + eraAngle;
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

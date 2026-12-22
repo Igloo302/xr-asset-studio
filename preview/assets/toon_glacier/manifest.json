@@ -1,0 +1,205 @@
+{
+  "style": "KHR_materials_unlit + Inverted-Hull Colored Outline",
+  "assets": {
+    "toon_glacier_2026_melt": {
+      "file": "preview/assets/toon_glacier/toon_glacier_2026_melt.glb",
+      "triangles": 19820,
+      "materials": 20,
+      "nodes": [
+        "ToonGlacier2026Melt",
+        "island_base",
+        "waterfall_mesh",
+        "water_ripples",
+        "lighthouse_body",
+        "beacon_pivot",
+        "cabin_group",
+        "smoke_rings",
+        "pines_group",
+        "dock_group",
+        "boat_group",
+        "supply_crates",
+        "polar_bear_cub",
+        "penguin_pair",
+        "sparkles_group"
+      ],
+      "boundsMin": [
+        -0.1405,
+        -0.0129,
+        -0.12
+      ],
+      "boundsMax": [
+        0.157,
+        0.1838,
+        0.1436
+      ],
+      "sizeMeters": [
+        0.2975,
+        0.1967,
+        0.2636
+      ],
+      "sizeKB": 2135.4
+    },
+    "toon_glacier_2080_archipelago": {
+      "file": "preview/assets/toon_glacier/toon_glacier_2080_archipelago.glb",
+      "triangles": 10674,
+      "materials": 20,
+      "nodes": [
+        "ToonGlacier2080Archipelago",
+        "lagoon_base",
+        "ice_arch",
+        "remnant_peaks",
+        "drifting_floe_0",
+        "drifting_floe_1",
+        "drifting_floe_2",
+        "drifting_floe_3",
+        "drifting_floe_4",
+        "drifting_floe_5",
+        "rope_bridge",
+        "sea_level_gauge",
+        "mini_submarine",
+        "weather_buoy",
+        "sailboat_group",
+        "polar_bear_cub",
+        "baby_penguin",
+        "center_props",
+        "aurora_ribbons",
+        "sparkles_group"
+      ],
+      "boundsMin": [
+        -0.1256,
+        -0.008,
+        -0.1297
+      ],
+      "boundsMax": [
+        0.1224,
+        0.147,
+        0.1224
+      ],
+      "sizeMeters": [
+        0.248,
+        0.155,
+        0.2521
+      ],
+      "sizeKB": 1199.5
+    },
+    "toon_fullspace_bay": {
+      "center_floe": {
+        "file": "preview/assets/toon_glacier/toon_fullspace_bay/toon_center_floe.glb",
+        "triangles": 2920,
+        "materials": 11,
+        "nodes": [
+          "ToonCenterFloe",
+          "center_floe_mesh",
+          "baby_penguin",
+          "supply_crates",
+          "lantern_post"
+        ],
+        "boundsMin": [
+          -3.8089,
+          -0.5813,
+          -4.1661
+        ],
+        "boundsMax": [
+          4.2097,
+          1.34,
+          3.4439
+        ],
+        "sizeMeters": [
+          8.0185,
+          1.9213,
+          7.61
+        ],
+        "sizeKB": 321.6
+      },
+      "outer_floe_pack": {
+        "file": "preview/assets/toon_glacier/toon_fullspace_bay/toon_outer_floe_pack.glb",
+        "triangles": 2768,
+        "materials": 8,
+        "nodes": [
+          "ToonOuterFloePack",
+          "outer_floe_0",
+          "outer_floe_1",
+          "outer_floe_2",
+          "outer_floe_3",
+          "outer_floe_4",
+          "outer_floe_5",
+          "splash_group",
+          "weather_buoy",
+          "rowboat"
+        ],
+        "boundsMin": [
+          -9.864,
+          -0.4816,
+          -9.9979
+        ],
+        "boundsMax": [
+          9.0317,
+          1.5429,
+          8.8814
+        ],
+        "sizeMeters": [
+          18.8957,
+          2.0245,
+          18.8793
+        ],
+        "sizeKB": 317.9
+      },
+      "cliff_waterfall_ring": {
+        "file": "preview/assets/toon_glacier/toon_fullspace_bay/toon_cliff_waterfall_ring.glb",
+        "triangles": 6144,
+        "materials": 11,
+        "nodes": [
+          "ToonCliffWaterfallRing",
+          "cliff_ring",
+          "cliff_lighthouse"
+        ],
+        "boundsMin": [
+          -36.2944,
+          -1.4529,
+          -37.9004
+        ],
+        "boundsMax": [
+          36.0212,
+          31.2061,
+          1.7329
+        ],
+        "sizeMeters": [
+          72.3156,
+          32.659,
+          39.6332
+        ],
+        "sizeKB": 660.1
+      },
+      "aurora_sky_ribbons": {
+        "file": "preview/assets/toon_glacier/toon_fullspace_bay/toon_aurora_sky_ribbons.glb",
+        "triangles": 968,
+        "materials": 6,
+        "nodes": [
+          "ToonAuroraSkyRibbons",
+          "aurora_0",
+          "aurora_1",
+          "aurora_2",
+          "aurora_3",
+          "crescent_moon",
+          "sparkles_dome"
+        ],
+        "boundsMin": [
+          -25.1959,
+          17.05,
+          -28.1338
+        ],
+        "boundsMax": [
+          25.4096,
+          29.35,
+          -3.0427
+        ],
+        "sizeMeters": [
+          50.6055,
+          12.3,
+          25.0912
+        ],
+        "sizeKB": 109.7
+      }
+    }
+  }
+}

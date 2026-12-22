@@ -1,0 +1,3 @@
+__pycache__/
+screenshots/_tmp/*.png
+.DS_Store
