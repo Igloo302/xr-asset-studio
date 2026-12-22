@@ -4,6 +4,12 @@ XR asset management, 3D render verification, and agent collaboration — in one 
 
 Extracted from *Pocket Worlds* (《盒中世界》), a PICO Spatial contest entry, where it was the workbench for managing GLB habitats, checking how they render, and handing precise visual fix-up tasks to coding agents.
 
+![Asset gallery with XR compliance checks](docs/screenshots/gallery.png)
+
+![3D viewer with portal cage and budget panel](docs/screenshots/viewer.png)
+
+![Agent collaboration prompt builder and task inbox](docs/screenshots/agent.png)
+
 ## What it does
 
 - **Asset catalog** — browse and organize GLB models and scene assets, with metadata kept in `preview/studio-meta.json` / `preview/catalog.json`.
