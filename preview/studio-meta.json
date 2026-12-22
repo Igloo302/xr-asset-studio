@@ -316,6 +316,33 @@
     },
     "preview/assets/habitat_glowworm_grotto.glb": {
       "thumbnailUrl": "./thumbnails/thumb-preview_assets_habitat_glowworm_grotto_glb.png"
+    },
+    "models/habitat_glacier_fullspace_surround.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_habitat_glacier_fullspace_surround_glb.png"
+    },
+    "models/souvenir_alpine_lift.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_souvenir_alpine_lift_glb.png"
+    },
+    "models/souvenir_glacier_aurora.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_souvenir_glacier_aurora_glb.png"
+    },
+    "models/souvenir_mini_fish.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_souvenir_mini_fish_glb.png"
+    },
+    "models/souvenir_rainforest_parrots.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_souvenir_rainforest_parrots_glb.png"
+    },
+    "models/souvenir_savanna_oasis.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_souvenir_savanna_oasis_glb.png"
+    },
+    "models/souvenir_watermill_warmth.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-models_souvenir_watermill_warmth_glb.png"
+    },
+    "preview/assets/habitat_puffin_cape_v2.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_habitat_puffin_cape_v2_glb.png"
+    },
+    "preview/assets/habitat_reed_marsh.glb": {
+      "thumbnailUrl": "./thumbnails/thumb-preview_assets_habitat_reed_marsh_glb.png"
     }
   }
 }

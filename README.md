@@ -10,7 +10,6 @@ python3 tools/asset_studio_server.py --port 18080
 
 访问 http://127.0.0.1:18080/preview/ 。仅 Python 3 标准库，绑定 127.0.0.1，写入受沙箱白名单限制。
 
-东京机部署：systemd user service `xr-asset-studio`，经 Tailscale Serve（tailnet 内）访问 https://jp-agent-1.taild2376.ts.net:10000/preview/
 
 ## 结构
 
