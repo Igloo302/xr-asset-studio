@@ -1758,6 +1758,20 @@ function renderDrawer() {
           notify(`发布失败：${err.message}`, true);
         }
       },
+      onExportGlb: async () => {
+        state.sceneHotPushStatus = 'Three.js 导出 GLB 中…';
+        renderScenePanel();
+        try {
+          const res = await apiClient.exportGlb();
+          const names = (res.files || []).map((f) => `${f.name} (${f.sizeKb} KB)`).join(', ');
+          state.sceneHotPushStatus = `导出完成: ${names}`;
+          notify('GLB 导出完成', false);
+        } catch (err) {
+          state.sceneHotPushStatus = `导出失败: ${err.message}`;
+          notify('GLB 导出失败', true);
+        }
+        renderScenePanel();
+      },
       onHotPushScene: async () => {
         const cur = getActiveScene();
         if (!cur) return;

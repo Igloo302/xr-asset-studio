@@ -69,6 +69,7 @@ export function renderScenePanel(container, ctx) {
     onCompileScene,
     onPublishScene,
     onHotPushScene,
+    onExportGlb,
     compilePreview,
     hotPushStatus,
   } = ctx;
@@ -157,6 +158,7 @@ export function renderScenePanel(container, ctx) {
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
       <button id="pico-compile" class="btn btn-sm">查看清单</button>
       <button id="pico-hotpush" class="btn btn-sm btn-primary" ${apiClient.isWritable() ? '' : 'disabled'}>热推 PICO 预览</button>
+      <button id="pico-export-glb" class="btn btn-sm" ${apiClient.isWritable() ? '' : 'disabled'}>Three.js 导出 GLB</button>
       <button id="pico-publish" class="btn btn-sm" ${apiClient.isWritable() ? '' : 'disabled'}>发布 App 场景包</button>
     </div>
     <div class="mono-line">${esc(hotPushStatus || '')}</div>
@@ -180,6 +182,7 @@ export function renderScenePanel(container, ctx) {
   picoCard.querySelector('#pico-compile')?.addEventListener('click', () => onCompileScene?.());
   picoCard.querySelector('#pico-hotpush')?.addEventListener('click', () => onHotPushScene?.());
   picoCard.querySelector('#pico-publish')?.addEventListener('click', () => onPublishScene?.());
+  picoCard.querySelector('#pico-export-glb')?.addEventListener('click', () => onExportGlb?.());
   container.appendChild(picoCard);
 
   // 2. Selected Instance Transform Inspector (Priority if selected)

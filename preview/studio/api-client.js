@@ -111,6 +111,10 @@ export class StudioApiClient {
     return null;
   }
 
+  async exportGlb() {
+    return this._postJson('/api/export-glb', {});
+  }
+
   async _getJson(url) {
     const res = await fetch(url, { cache: 'no-store' });
     const data = await res.json().catch(() => ({}));

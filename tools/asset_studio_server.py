@@ -1967,6 +1967,33 @@ class StudioRequestHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+
+    def _handle_export_glb(self, body: dict) -> None:
+        """Run the Three.js -> GLB exporter (tools/glb-exporter) into preview/assets/exports."""
+        import shutil as _shutil
+        node = _shutil.which("node")
+        if not node:
+            raise ValidationError("node not found on PATH; install Node.js to use Three.js export")
+        exporter_dir = self.repo_root / "tools" / "glb-exporter"
+        script = exporter_dir / "export_web_demo_glb.mjs"
+        if not script.is_file():
+            raise ValidationError(f"exporter missing: {script}")
+        if not (exporter_dir / "node_modules").is_dir():
+            raise ValidationError("exporter deps missing; run: cd tools/glb-exporter && npm install")
+        out_dir = self.repo_root / "preview" / "assets" / "exports"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        proc = subprocess.run(
+            [node, str(script), str(out_dir)],
+            cwd=str(exporter_dir), capture_output=True, text=True, timeout=180,
+        )
+        if proc.returncode != 0:
+            raise ValidationError(f"export failed: {(proc.stderr or proc.stdout)[-500:]}")
+        files = [
+            {"name": f.name, "path": f"preview/assets/exports/{f.name}", "sizeKb": round(f.stat().st_size / 1024, 1)}
+            for f in sorted(out_dir.glob("*.glb"))
+        ]
+        self._send_json(200, {"ok": True, "files": files, "log": proc.stdout.strip().splitlines()[-4:]})
+
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
@@ -2007,6 +2034,8 @@ class StudioRequestHandler(http.server.BaseHTTPRequestHandler):
             elif path.startswith("/api/scenes/") and path.endswith("/hot-push"):
                 scene_id = urllib.parse.unquote(path[len("/api/scenes/") : -len("/hot-push")]).strip()
                 self._handle_scene_hot_push(scene_id, body)
+            elif path == "/api/export-glb":
+                self._handle_export_glb(body)
             elif path.startswith("/api/emulator/"):
                 try:
                     from tools import emulator_bridge as emu_bridge
