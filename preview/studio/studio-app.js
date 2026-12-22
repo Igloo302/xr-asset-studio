@@ -1760,7 +1760,7 @@ function renderDrawer() {
       },
       onExportGlb: async () => {
         state.sceneHotPushStatus = 'Three.js 导出 GLB 中…';
-        renderScenePanel();
+        renderDrawer();
         try {
           const res = await apiClient.exportGlb();
           const names = (res.files || []).map((f) => `${f.name} (${f.sizeKb} KB)`).join(', ');
@@ -1770,7 +1770,7 @@ function renderDrawer() {
           state.sceneHotPushStatus = `导出失败: ${err.message}`;
           notify('GLB 导出失败', true);
         }
-        renderScenePanel();
+        renderDrawer();
       },
       onHotPushScene: async () => {
         const cur = getActiveScene();
