@@ -3,6 +3,21 @@
  */
 import { ENV_PRESETS, PRIMITIVE_SPECS } from './scene-builder.js';
 
+const ICONS = {
+  save: '<path d="M4.5 4.5h11L19.5 8.5v11A1.5 1.5 0 0 1 18 21H4.5A1.5 1.5 0 0 1 3 19.5v-13A1.5 1.5 0 0 1 4.5 4.5Z"/><path d="M7.5 4.5v5h7v-5M7.5 21v-6h9v6"/>',
+  crosshair: '<path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+  arrowDown: '<path d="M12 4v14"/><path d="m6.5 12.5 5.5 5.5 5.5-5.5"/>',
+  lock: '<rect x="6" y="10.5" width="12" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  unlock: '<rect x="6" y="10.5" width="12" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.4-2"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>'
+};
+
+function icon(name, cls = '') {
+  const path = ICONS[name];
+  if (!path) return '';
+  return `<svg class="ui-icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
+
 function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -29,6 +44,19 @@ function wireSceneModelPickImg(img) {
   });
 }
 
+const uiState = { picoCfgOpen: false, envOpen: false, vpOpen: false };
+
+function sectionHtml({ id, title, open, body }) {
+  return `
+    <details class="panel-section" id="${id}" ${open ? 'open' : ''}>
+      <summary>
+        <span class="summary-label">${title}</span>
+      </summary>
+      <div class="panel-section-body">${body}</div>
+    </details>
+  `;
+}
+
 export function renderScenePanel(container, ctx) {
   const {
     scenesDoc,
@@ -39,6 +67,7 @@ export function renderScenePanel(container, ctx) {
     selectedItem,
     rawSizeMeters,
     pendingPlacement,
+    exportingGlb,
     apiClient,
     onSelectScene,
     onNewScene,
@@ -77,135 +106,152 @@ export function renderScenePanel(container, ctx) {
   container.innerHTML = '';
 
   if (!activeScene) {
-    container.innerHTML = `<div class="empty-state">正在初始化环境数据...</div>`;
+    container.innerHTML = `<div class="empty-state">正在初始化环境数据…</div>`;
     return;
   }
 
-  // 1. Scene Management Card
-  const sceneCard = document.createElement('div');
-  sceneCard.className = 'panel-card';
-  sceneCard.innerHTML = `
-    <div class="panel-card-title">
-      <span>大环境工程 (${scenesDoc?.scenes?.length || 1})</span>
-      <span class="pill ${apiClient.isWritable() ? 'pill-pass' : 'pill-ro'}">${apiClient.isWritable() ? 'RW 可存盘' : '仅导出 JSON'}</span>
-    </div>
-    <div style="display:flex;gap:6px;">
-      <select id="sc-select" class="select" style="flex:1;">
+  const writable = apiClient.isWritable();
+
+  /* 1. 场景工程与交付 */
+  const pico = activeScene.picoTarget || {};
+  const sceneType = activeScene.sceneType || 'fullspace_scene';
+  const budgetWarn = compilePreview?.warnings?.find((w) => w.includes('0.50')) || '';
+
+  const projectBody = `
+    <div class="field-row">
+      <select id="sc-select" class="select">
         ${(scenesDoc?.scenes || []).map((s) => `<option value="${esc(s.id)}" ${s.id === activeScene.id ? 'selected' : ''}>${esc(s.name)} (${s.items?.length || 0})</option>`).join('')}
       </select>
-      <button id="sc-new" class="btn btn-sm" title="新建空白大环境">+ 新建</button>
+      <button id="sc-new" class="btn btn-sm" title="新建空白大环境">新建</button>
       <button id="sc-dup" class="btn btn-sm" title="复制当前环境">复制</button>
     </div>
-    <div style="display:flex;gap:6px;align-items:center;">
-      <input id="sc-name-input" class="input" style="flex:1;" value="${esc(activeScene.name)}" placeholder="环境名称..." />
+    <div class="field-row">
+      <input id="sc-name-input" class="input" value="${esc(activeScene.name)}" placeholder="环境名称…" />
       <button id="sc-rename-btn" class="btn btn-sm">改名</button>
-      ${(scenesDoc?.scenes?.length || 0) > 1 ? `<button id="sc-del-btn" class="btn btn-sm" title="删除该环境">删</button>` : ''}
+      ${(scenesDoc?.scenes?.length || 0) > 1 ? `<button id="sc-del-btn" class="btn btn-sm" title="删除该环境">删除</button>` : ''}
     </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      <button id="sc-save-btn" class="btn btn-primary" style="flex:1;" ${apiClient.isWritable() ? '' : 'disabled'}>💾 保存环境到仓库</button>
+    <div class="button-row">
+      <button id="sc-save-btn" class="btn btn-primary" ${writable ? '' : 'disabled'}>${icon('save')} 保存环境</button>
       <button id="sc-export-btn" class="btn btn-sm">导出 JSON</button>
       <label class="btn btn-sm" style="cursor:pointer;">
         导入 JSON
         <input id="sc-import-input" type="file" accept=".json,application/json" style="display:none;" />
       </label>
     </div>
+    <div class="group-title">交付与导出</div>
+    <div class="delivery-actions">
+      <button id="pico-compile" class="btn btn-sm">查看清单</button>
+      <button id="pico-hotpush" class="btn btn-sm" ${writable ? '' : 'disabled'}>热推 PICO</button>
+      <button id="pico-export-glb" class="btn btn-sm" ${writable && !exportingGlb ? '' : 'disabled'}>${exportingGlb ? '导出 GLB 中…' : '导出 GLB'}</button>
+      <button id="pico-publish" class="btn btn-sm" ${writable ? '' : 'disabled'}>发布场景包</button>
+    </div>
+    ${hotPushStatus ? `<div class="status-line">${esc(hotPushStatus)}</div>` : ''}
+    ${budgetWarn ? `<div class="warn-box">${esc(budgetWarn)}</div>` : ''}
   `;
-  sceneCard.querySelector('#sc-select').addEventListener('change', (e) => onSelectScene(e.target.value));
-  sceneCard.querySelector('#sc-new').addEventListener('click', onNewScene);
-  sceneCard.querySelector('#sc-dup').addEventListener('click', onDuplicateScene);
-  sceneCard.querySelector('#sc-rename-btn').addEventListener('click', () => {
-    const val = sceneCard.querySelector('#sc-name-input').value.trim();
-    if (val) onRenameScene(val);
-  });
-  const delBtn = sceneCard.querySelector('#sc-del-btn');
-  if (delBtn) delBtn.addEventListener('click', onDeleteScene);
-  sceneCard.querySelector('#sc-save-btn').addEventListener('click', onSaveScenes);
-  sceneCard.querySelector('#sc-export-btn').addEventListener('click', onExportJson);
-  sceneCard.querySelector('#sc-import-input').addEventListener('change', (e) => {
-    const f = e.target.files?.[0];
-    if (f) onImportJson(f);
-  });
-  container.appendChild(sceneCard);
 
-  const pico = activeScene.picoTarget || {};
-  const sceneType = activeScene.sceneType || 'fullspace_scene';
-  const budgetWarn = compilePreview?.warnings?.find((w) => w.includes('0.50')) || '';
-  const picoCard = document.createElement('div');
-  picoCard.className = 'panel-card';
-  picoCard.innerHTML = `
-    <div class="panel-card-title"><span>PICO 场景目标</span></div>
+  const picoCfgBody = `
     <label class="field-label">场景类型
       <select id="pico-scene-type" class="select">
         <option value="fullspace_scene" ${sceneType === 'fullspace_scene' ? 'selected' : ''}>Full Space 大场景</option>
         <option value="shared_volume" ${sceneType === 'shared_volume' ? 'selected' : ''}>Shared Space Volume</option>
       </select>
     </label>
-    <input id="pico-bundle-id" class="input" placeholder="bundleId" value="${esc(pico.bundleId || `studio_${activeScene.id}`)}" />
-    <input id="pico-title" class="input" placeholder="标题" value="${esc(pico.title || activeScene.name)}" />
-    <label class="field-label">Volume 模式
-      <select id="pico-volume-mode" class="select">
-        <option value="standalone" ${(pico.volumeMode || 'standalone') === 'standalone' ? 'selected' : ''}>standalone</option>
-        <option value="portal" ${pico.volumeMode === 'portal' ? 'selected' : ''}>portal</option>
-      </select>
+    <label class="field-label">Bundle ID
+      <input id="pico-bundle-id" class="input" placeholder="bundleId" value="${esc(pico.bundleId || `studio_${activeScene.id}`)}" />
     </label>
-    <label class="field-label">Stage 风格
-      <select id="pico-stage-style" class="select">
-        <option value="mixed" ${(pico.stageStyle || 'mixed') === 'mixed' ? 'selected' : ''}>mixed</option>
-        <option value="full" ${pico.stageStyle === 'full' ? 'selected' : ''}>full</option>
-      </select>
+    <label class="field-label">标题
+      <input id="pico-title" class="input" placeholder="标题" value="${esc(pico.title || activeScene.name)}" />
     </label>
-    ${budgetWarn ? `<div class="pill pill-warn">${esc(budgetWarn)}</div>` : ''}
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-      <button id="pico-compile" class="btn btn-sm">查看清单</button>
-      <button id="pico-hotpush" class="btn btn-sm btn-primary" ${apiClient.isWritable() ? '' : 'disabled'}>热推 PICO 预览</button>
-      <button id="pico-export-glb" class="btn btn-sm" ${apiClient.isWritable() ? '' : 'disabled'}>Three.js 导出 GLB</button>
-      <button id="pico-publish" class="btn btn-sm" ${apiClient.isWritable() ? '' : 'disabled'}>发布 App 场景包</button>
+    <div class="field-grid-2">
+      <label class="field-label">Volume 模式
+        <select id="pico-volume-mode" class="select">
+          <option value="standalone" ${(pico.volumeMode || 'standalone') === 'standalone' ? 'selected' : ''}>standalone</option>
+          <option value="portal" ${pico.volumeMode === 'portal' ? 'selected' : ''}>portal</option>
+        </select>
+      </label>
+      <label class="field-label">Stage 风格
+        <select id="pico-stage-style" class="select">
+          <option value="mixed" ${(pico.stageStyle || 'mixed') === 'mixed' ? 'selected' : ''}>mixed</option>
+          <option value="full" ${pico.stageStyle === 'full' ? 'selected' : ''}>full</option>
+        </select>
+      </label>
     </div>
-    <div class="mono-line">${esc(hotPushStatus || '')}</div>
   `;
+
+  const projectCard = document.createElement('div');
+  projectCard.className = 'panel-card';
+  projectCard.innerHTML = `
+    <div class="panel-card-title">
+      <span class="detail-heading">场景工程</span>
+      <span class="status-badge ${writable ? 'status-badge--pass' : 'status-badge--warn'}">${writable ? 'RW 可存盘' : '仅导出 JSON'}</span>
+    </div>
+    <div class="panel-section-body">${projectBody}</div>
+    ${sectionHtml({
+      id: 'pn-pico-cfg',
+      title: `PICO 目标配置${budgetWarn ? ' <span class="filter-count">!</span>' : ''}`,
+      open: uiState.picoCfgOpen,
+      body: picoCfgBody,
+    })}
+  `;
+  container.appendChild(projectCard);
+
+  const q = (sel) => projectCard.querySelector(sel);
+  q('#sc-select').addEventListener('change', (e) => onSelectScene(e.target.value));
+  q('#sc-new').addEventListener('click', onNewScene);
+  q('#sc-dup').addEventListener('click', onDuplicateScene);
+  q('#sc-rename-btn').addEventListener('click', () => {
+    const val = q('#sc-name-input').value.trim();
+    if (val) onRenameScene(val);
+  });
+  q('#sc-del-btn')?.addEventListener('click', onDeleteScene);
+  q('#sc-save-btn').addEventListener('click', onSaveScenes);
+  q('#sc-export-btn').addEventListener('click', onExportJson);
+  q('#sc-import-input').addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (f) onImportJson(f);
+  });
+  q('#pico-compile')?.addEventListener('click', () => onCompileScene?.());
+  q('#pico-hotpush')?.addEventListener('click', () => onHotPushScene?.());
+  q('#pico-publish')?.addEventListener('click', () => onPublishScene?.());
+  q('#pico-export-glb')?.addEventListener('click', () => {
+    if (exportingGlb) return;
+    onExportGlb?.();
+  });
+
+  const picoCfg = q('#pn-pico-cfg');
+  picoCfg?.addEventListener('toggle', () => { uiState.picoCfgOpen = picoCfg.open; });
+
   const patchPico = () => {
     if (!onPicoTargetPatch) return;
     onPicoTargetPatch({
-      sceneType: picoCard.querySelector('#pico-scene-type').value,
+      sceneType: q('#pico-scene-type').value,
       picoTarget: {
-        bundleId: picoCard.querySelector('#pico-bundle-id').value.trim(),
-        title: picoCard.querySelector('#pico-title').value.trim(),
-        volumeMode: picoCard.querySelector('#pico-volume-mode').value,
-        stageStyle: picoCard.querySelector('#pico-stage-style').value,
+        bundleId: q('#pico-bundle-id').value.trim(),
+        title: q('#pico-title').value.trim(),
+        volumeMode: q('#pico-volume-mode').value,
+        stageStyle: q('#pico-stage-style').value,
         spawnPoint: pico.spawnPoint || [0, 0, 3.2],
         spawnYawDeg: pico.spawnYawDeg || 0,
         autoOrbit: pico.autoOrbit !== false,
       },
     });
   };
-  picoCard.querySelectorAll('select,input').forEach((el) => el.addEventListener('change', patchPico));
-  picoCard.querySelector('#pico-compile')?.addEventListener('click', () => onCompileScene?.());
-  picoCard.querySelector('#pico-hotpush')?.addEventListener('click', () => onHotPushScene?.());
-  picoCard.querySelector('#pico-publish')?.addEventListener('click', () => onPublishScene?.());
-  picoCard.querySelector('#pico-export-glb')?.addEventListener('click', () => onExportGlb?.());
-  container.appendChild(picoCard);
+  picoCfg?.querySelectorAll('select,input').forEach((el) => el.addEventListener('change', patchPico));
 
-  // 2. Selected Instance Transform Inspector (Priority if selected)
+  /* 2. 选中对象 · Transform */
   if (selectedItem) {
-    const trCard = document.createElement('div');
-    trCard.className = 'panel-card';
-    trCard.style.borderColor = 'rgba(90, 216, 220, 0.45)';
     const p = selectedItem.position || [0, 0, 0];
     const r = selectedItem.rotationDeg || [0, 0, 0];
     const s = selectedItem.scale || [1, 1, 1];
     const sizeText = rawSizeMeters
-      ? `原生 ${rawSizeMeters.map((v) => v.toFixed(2)).join('×')}m`
+      ? `原生 ${rawSizeMeters.map((v) => Number(v).toFixed(2)).join('×')}m`
       : selectedItem.kind === 'primitive'
         ? PRIMITIVE_SPECS[selectedItem.primitiveType]?.label || '基础体'
         : selectedItem.assetId;
 
-    trCard.innerHTML = `
-      <div class="panel-card-title">
-        <span>选中对象 · Transform</span>
-        <span class="pill pill-info">${selectedItem.kind === 'model' ? 'GLB' : '基础体'}</span>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <input id="inst-label" class="input" style="flex:1;" value="${esc(selectedItem.label)}" />
+    const trBody = `
+      <div class="field-row">
+        <input id="inst-label" class="input" value="${esc(selectedItem.label)}" />
         <button id="inst-focus" class="btn btn-sm" title="聚焦视角 (F)">聚焦</button>
       </div>
       <div class="mono-line">${esc(sizeText)}</div>
@@ -229,13 +275,13 @@ export function renderScenePanel(container, ctx) {
       </div>
 
       <div class="field-label">
-        <span>缩放 Scale (支持等比或单轴)</span>
+        <span>缩放 Scale（支持等比或单轴）</span>
         <div class="xyz-grid">
           <label class="xyz-cell"><span>X</span><input id="scl-x" type="number" step="0.05" min="0.005" class="input" value="${s[0]}" /></label>
           <label class="xyz-cell"><span>Y</span><input id="scl-y" type="number" step="0.05" min="0.005" class="input" value="${s[1]}" /></label>
           <label class="xyz-cell"><span>Z</span><input id="scl-z" type="number" step="0.05" min="0.005" class="input" value="${s[2]}" /></label>
         </div>
-        <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;">
+        <div class="button-row">
           <button class="btn btn-sm" data-uni-scale="0.25">0.25×</button>
           <button class="btn btn-sm" data-uni-scale="0.5">0.5×</button>
           <button class="btn btn-sm" data-uni-scale="1.0">1:1 原大</button>
@@ -250,14 +296,25 @@ export function renderScenePanel(container, ctx) {
         </label>
       ` : ''}
 
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button id="inst-snap" class="btn btn-sm btn-primary">⬇ 落到表面/地面</button>
+      <div class="button-row">
+        <button id="inst-snap" class="btn btn-sm btn-primary">${icon('arrowDown')} 落到表面/地面</button>
         <button id="inst-dup" class="btn btn-sm">复制实例</button>
         <button id="inst-vis" class="btn btn-sm">${selectedItem.visible !== false ? '隐藏' : '显示'}</button>
-        <button id="inst-lock" class="btn btn-sm">${selectedItem.locked ? '🔓 解锁' : '🔒 锁定'}</button>
-        <button id="inst-del" class="btn btn-sm" style="color:#fca5a5;">删除</button>
+        <button id="inst-lock" class="btn btn-sm">${selectedItem.locked ? `${icon('unlock')} 解锁` : `${icon('lock')} 锁定`}</button>
+        <button id="inst-del" class="btn btn-sm btn-danger-sm">删除</button>
       </div>
     `;
+
+    const trCard = document.createElement('div');
+    trCard.className = 'panel-card';
+    trCard.innerHTML = `
+      <div class="panel-card-title">
+        <span class="detail-heading">选中对象 · Transform</span>
+        <span class="status-badge status-badge--info">${selectedItem.kind === 'model' ? 'GLB' : '基础体'}</span>
+      </div>
+      <div class="panel-section-body">${trBody}</div>
+    `;
+    container.appendChild(trCard);
 
     const readVec = (prefix) => [
       parseFloat(trCard.querySelector(`#${prefix}-x`).value) || 0,
@@ -288,15 +345,11 @@ export function renderScenePanel(container, ctx) {
       });
     });
 
-    const fitBtn = trCard.querySelector('#inst-fit-table');
-    if (fitBtn) fitBtn.addEventListener('click', () => onFitSelectedToTabletop(selectedUid));
+    trCard.querySelector('#inst-fit-table')?.addEventListener('click', () => onFitSelectedToTabletop(selectedUid));
 
-    const colorInp = trCard.querySelector('#inst-color');
-    if (colorInp) {
-      colorInp.addEventListener('input', (e) => {
-        onUpdateSelected(selectedUid, { color: e.target.value });
-      });
-    }
+    trCard.querySelector('#inst-color')?.addEventListener('input', (e) => {
+      onUpdateSelected(selectedUid, { color: e.target.value });
+    });
 
     trCard.querySelector('#inst-focus').addEventListener('click', () => onFocusSelected(selectedUid));
     trCard.querySelector('#inst-snap').addEventListener('click', () => onSnapSelected(selectedUid));
@@ -308,27 +361,21 @@ export function renderScenePanel(container, ctx) {
       onUpdateSelected(selectedUid, { locked: !selectedItem.locked });
     });
     trCard.querySelector('#inst-del').addEventListener('click', () => onDeleteSelected(selectedUid));
-
-    container.appendChild(trCard);
   } else {
-    const emptyTrCard = document.createElement('div');
-    emptyTrCard.className = 'panel-card';
-    emptyTrCard.innerHTML = `
+    const hintCard = document.createElement('div');
+    hintCard.className = 'panel-card';
+    hintCard.innerHTML = `
       <div class="panel-card-title">
-        <span>选中对象 · Transform</span>
-        <span class="pill pill-ro">未选中</span>
+        <span class="detail-heading">选中对象 · Transform</span>
+        <span class="status-badge">未选中</span>
       </div>
-      <div class="empty-state" style="padding:14px 12px;text-align:left;line-height:1.55;">
-        未选中任何场景实例。在 3D 画布点击模型/体块，或从左上「实例」列表点选后，可在此编辑 <b>位置 / 旋转 / 缩放</b> 与表面贴合。<br/>
-        <span class="mono-line">快捷键：Q 选择 · W 移动 · E 旋转 · R 缩放 · F 聚焦 · V 切换第一人称</span>
-      </div>
+      <div class="card-sub">在画布点击模型或体块，或从左上「实例」列表点选后，即可编辑位置 / 旋转 / 缩放。</div>
+      <div class="mono-line">Q 选择 · W 移动 · E 旋转 · R 缩放 · F 聚焦 · V 切换第一人称</div>
     `;
-    container.appendChild(emptyTrCard);
+    container.appendChild(hintCard);
   }
 
-  // 3. Add Assets & Architectural Primitives Card
-  const addCard = document.createElement('div');
-  addCard.className = 'panel-card';
+  /* 3. 添加素材与体块 */
   const defaultModelId = models?.[0]?.id || '';
   const modelPicker = (models || [])
     .map((m) => {
@@ -345,52 +392,54 @@ export function renderScenePanel(container, ctx) {
     return `<option value="${esc(b.id)}">${esc(title)}</option>`;
   }).join('');
 
-  addCard.innerHTML = `
-    <div class="panel-card-title">
-      <span>放入小素材与搭建体块</span>
-      ${pendingPlacement ? `<button id="sc-cancel-place" class="btn btn-sm btn-amber">取消点选放置</button>` : ''}
-    </div>
+  const addBody = `
     ${bundles?.length ? `
-    <label class="field-label"><span>从 App XR 摆件包快捷放入</span></label>
-    <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
-      <select id="sc-bundle-place-select" class="select" style="flex:1;">
-        ${bundleOptions}
-      </select>
-      <button id="sc-bundle-place-btn" class="btn btn-sm btn-primary">+ 放入环境</button>
-    </div>
+      <div class="field-label"><span>从 App XR 摆件包快捷放入</span></div>
+      <div class="field-row">
+        <select id="sc-bundle-place-select" class="select">${bundleOptions}</select>
+        <button id="sc-bundle-place-btn" class="btn btn-sm btn-primary">+ 放入</button>
+      </div>
     ` : ''}
-    ${pendingPlacement ? `<div class="warn-box">放置模式已激活：请在中间 3D 画布中点击地面或展台表面放下 <b>${esc(pendingPlacement.label)}</b>（按 Esc 取消）。</div>` : ''}
-  <div class="field-label">
-      <span>选择仓库 .glb 素材（点选缩略图）</span>
+    ${pendingPlacement ? `<div class="warn-box">放置模式已激活：请在 3D 画布中点击地面或展台表面放下 <b>${esc(pendingPlacement.label)}</b>（按 Esc 取消）。</div>` : ''}
+    <div class="field-label">
+      <span>仓库 .glb 素材（点选缩略图）</span>
       <div class="scene-model-picker" id="sc-model-picker">
         ${modelPicker || '<div class="empty-state">暂无可用 .glb 模型</div>'}
       </div>
       <input type="hidden" id="sc-add-model-select" value="${esc(defaultModelId)}" />
     </div>
-    <div style="display:flex;gap:6px;align-items:center;">
-      <select id="sc-add-scale-mode" class="select" style="flex:1;">
+    <div class="field-row">
+      <select id="sc-add-scale-mode" class="select">
         <option value="fit_045">自动适配桌面大小 (0.45m)</option>
         <option value="native">保持 1:1 原生米制尺寸</option>
       </select>
       <button id="sc-add-model-center" class="btn btn-sm btn-primary" ${models?.length ? '' : 'disabled'}>+ 放入中央</button>
-      <button id="sc-place-model-btn" class="btn btn-sm" ${models?.length ? '' : 'disabled'}>⌖ 点选放置</button>
+      <button id="sc-place-model-btn" class="btn btn-sm" ${models?.length ? '' : 'disabled'} title="在画布点选位置放置">${icon('crosshair')} 点选</button>
     </div>
 
-    <div class="field-label" style="margin-top:4px;">
-      <span>环境搭建基础体（点击即加，右键/按钮可点选落位）</span>
-      <div class="scene-chip-grid">
-        ${Object.entries(PRIMITIVE_SPECS).map(([ptype, spec]) => `
-          <div style="display:flex;gap:3px;">
-            <button class="btn btn-sm" style="flex:1;justify-content:flex-start;" data-add-prim="${ptype}">+ ${esc(spec.label.split(' ')[0])}</button>
-            <button class="btn btn-sm" title="在画布点选位置放置" data-place-prim="${ptype}">⌖</button>
-          </div>
-        `).join('')}
-      </div>
+    <div class="group-title">环境搭建基础体</div>
+    <div class="scene-chip-grid">
+      ${Object.entries(PRIMITIVE_SPECS).map(([ptype, spec]) => `
+        <div>
+          <button class="btn btn-sm" data-add-prim="${ptype}">+ ${esc(spec.label.split(' ')[0])}</button>
+          <button class="btn btn-sm btn-ghost" title="在画布点选位置放置" aria-label="点选放置 ${esc(spec.label)}" data-place-prim="${ptype}">${icon('crosshair')}</button>
+        </div>
+      `).join('')}
     </div>
   `;
 
-  const cancelBtn = addCard.querySelector('#sc-cancel-place');
-  if (cancelBtn) cancelBtn.addEventListener('click', onCancelPlacement);
+  const addCard = document.createElement('div');
+  addCard.className = 'panel-card';
+  addCard.innerHTML = `
+    <div class="panel-card-title">
+      <span class="detail-heading">添加素材与体块</span>
+      ${pendingPlacement ? '<button id="sc-cancel-place" class="btn btn-sm btn-amber">取消点选放置</button>' : ''}
+    </div>
+    <div class="panel-section-body">${addBody}</div>
+  `;
+  container.appendChild(addCard);
+
+  addCard.querySelector('#sc-cancel-place')?.addEventListener('click', onCancelPlacement);
   addCard.querySelector('#sc-bundle-place-btn')?.addEventListener('click', () => {
     const pickId = addCard.querySelector('#sc-bundle-place-select')?.value;
     const bundle = (bundles || []).find((b) => b.id === pickId);
@@ -427,32 +476,23 @@ export function renderScenePanel(container, ctx) {
   addCard.querySelectorAll('[data-place-prim]').forEach((b) => {
     b.addEventListener('click', () => onBeginPlacePrimitive(b.dataset.placePrim));
   });
-  container.appendChild(addCard);
 
-  // 4. Environment Atmosphere & Room Scale Card
+  /* 4. 环境光影与空间尺度（默认折叠） */
   const env = activeScene.environment || {};
-  const envCard = document.createElement('div');
-  envCard.className = 'panel-card';
-  envCard.innerHTML = `
-    <div class="panel-card-title">
-      <span>大环境氛围与空间尺度</span>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <label class="field-label">
-        <span>光影与天幕预设</span>
+  const envBody = `
+    <div class="field-grid-2">
+      <label class="field-label">光影与天幕预设
         <select id="env-preset" class="select">
           ${Object.entries(ENV_PRESETS).map(([k, p]) => `<option value="${k}" ${env.preset === k ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
         </select>
       </label>
-      <label class="field-label">
-        <span>地面舞台范围</span>
+      <label class="field-label">地面舞台范围
         <select id="env-floor-size" class="select">
           ${[6, 12, 24, 48].map((sz) => `<option value="${sz}" ${Number(env.floorSize || 12) === sz ? 'selected' : ''}>${sz} × ${sz} m</option>`).join('')}
         </select>
       </label>
     </div>
-    <label class="field-label">
-      <span>XR 空间参考边界框</span>
+    <label class="field-label">XR 空间参考边界框
       <select id="env-room-guide" class="select">
         <option value="none" ${env.roomGuide === 'none' ? 'selected' : ''}>无边界框</option>
         <option value="room_4m" ${env.roomGuide === 'room_4m' ? 'selected' : ''}>4 × 4 × 2.8m · PICO 客厅空间</option>
@@ -460,13 +500,9 @@ export function renderScenePanel(container, ctx) {
         <option value="portal_042" ${env.roomGuide === 'portal_042' ? 'selected' : ''}>0.42m · 微缩 Portal 参考框</option>
       </select>
     </label>
-    <div style="display:flex;gap:14px;font-size:11.5px;color:#c2d9e8;">
-      <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
-        <input id="env-show-floor" type="checkbox" ${env.showFloor !== false ? 'checked' : ''} /> 显示地面
-      </label>
-      <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
-        <input id="env-show-grid" type="checkbox" ${env.showGrid !== false ? 'checked' : ''} /> 显示米制网格
-      </label>
+    <div class="switch-row">
+      <label class="switch-item"><input id="env-show-floor" type="checkbox" ${env.showFloor !== false ? 'checked' : ''} /> 显示地面</label>
+      <label class="switch-item"><input id="env-show-grid" type="checkbox" ${env.showGrid !== false ? 'checked' : ''} /> 显示米制网格</label>
     </div>
     <div class="knob-row">
       <div class="knob-head"><span>主光照强度</span><span class="mono-line">${Number(env.keyIntensity ?? 2.2).toFixed(1)}</span></div>
@@ -482,6 +518,18 @@ export function renderScenePanel(container, ctx) {
     </div>
   `;
 
+  const envCard = document.createElement('div');
+  envCard.className = 'panel-card';
+  envCard.innerHTML = sectionHtml({
+    id: 'pn-env',
+    title: '环境光影与空间尺度',
+    open: uiState.envOpen,
+    body: envBody,
+  });
+  container.appendChild(envCard);
+
+  const envDetails = envCard.querySelector('#pn-env');
+  envDetails.addEventListener('toggle', () => { uiState.envOpen = envDetails.open; });
   envCard.querySelector('#env-preset').addEventListener('change', (e) => onEnvChange({ preset: e.target.value }));
   envCard.querySelector('#env-floor-size').addEventListener('change', (e) => onEnvChange({ floorSize: Number(e.target.value) }));
   envCard.querySelector('#env-room-guide').addEventListener('change', (e) => onEnvChange({ roomGuide: e.target.value }));
@@ -490,37 +538,46 @@ export function renderScenePanel(container, ctx) {
   envCard.querySelector('#env-key-int').addEventListener('input', (e) => onEnvChange({ keyIntensity: parseFloat(e.target.value) }, true));
   envCard.querySelector('#env-amb-int').addEventListener('input', (e) => onEnvChange({ ambientIntensity: parseFloat(e.target.value) }, true));
   envCard.querySelector('#env-fog').addEventListener('input', (e) => onEnvChange({ fogDensity: parseFloat(e.target.value) }, true));
-  container.appendChild(envCard);
 
-  // 5. Camera Viewpoint Bookmarks Card
+  /* 5. 视角书签（默认折叠） */
   const vps = activeScene.viewpoints || [];
-  const vpCard = document.createElement('div');
-  vpCard.className = 'panel-card';
-  vpCard.innerHTML = `
-    <div class="panel-card-title">
-      <span>视角书签 · 多视角切换 (${vps.length})</span>
-      <button id="vp-add-btn" class="btn btn-sm btn-primary">+ 记录当前视角</button>
+  const vpOpen = uiState.vpOpen === true;
+  const vpBody = `
+    <div class="button-row">
+      <button id="vp-add-btn" class="btn btn-sm btn-primary" type="button">+ 记录当前视角</button>
     </div>
-    <div class="card-sub">支持在「全局视角」或「第一人称」任意位置保存机位，点击即可平滑飞往该视角。</div>
-    <div id="vp-list" style="display:flex;flex-direction:column;gap:6px;">
+    <div id="vp-list" class="vp-list">
       ${vps.length ? vps.map((vp) => `
         <div class="vp-item">
-          <div style="min-width:0;flex:1;">
-            <div style="display:flex;align-items:center;gap:6px;">
-              <span class="pill ${vp.mode === 'fps' ? 'pill-info' : 'pill-amber'}">${vp.mode === 'fps' ? '第一人称' : '全局'}</span>
-              <span style="font-size:12px;font-weight:600;color:#e6f4fb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(vp.name)}</span>
+          <div class="vp-main">
+            <div class="vp-title">
+              <span class="status-badge ${vp.mode === 'fps' ? 'status-badge--info' : ''}">${vp.mode === 'fps' ? '第一人称' : '全局'}</span>
+              <span class="vp-name">${esc(vp.name)}</span>
             </div>
-            <div class="mono-line" style="margin-top:2px;">pos [${vp.position.map((v) => Number(v).toFixed(1)).join(', ')}] · fov ${Math.round(vp.fov || 60)}°</div>
+            <div class="mono-line">pos [${vp.position.map((v) => Number(v).toFixed(1)).join(', ')}] · fov ${Math.round(vp.fov || 60)}°</div>
           </div>
-          <div style="display:flex;gap:4px;">
+          <div class="vp-actions">
             <button class="btn btn-sm btn-primary" data-vp-fly="${esc(vp.id)}">前往</button>
             <button class="btn btn-sm" title="用当前相机机位覆盖更新" data-vp-update="${esc(vp.id)}">更新</button>
-            <button class="btn btn-sm" data-vp-del="${esc(vp.id)}">✕</button>
+            <button class="btn btn-sm btn-ghost" title="删除该视角" aria-label="删除该视角" data-vp-del="${esc(vp.id)}">${icon('close')}</button>
           </div>
         </div>
-      `).join('') : `<div class="empty-state" style="padding:14px;">暂无保存的视角书签</div>`}
+      `).join('') : `<div class="empty-state">暂无保存的视角书签</div>`}
     </div>
   `;
+
+  const vpCard = document.createElement('div');
+  vpCard.className = 'panel-card';
+  vpCard.innerHTML = sectionHtml({
+    id: 'pn-vps',
+    title: `视角书签 <span class="mono-line">${vps.length}</span>`,
+    open: vpOpen,
+    body: vpBody,
+  });
+  container.appendChild(vpCard);
+
+  const vpDetails = vpCard.querySelector('#pn-vps');
+  vpDetails.addEventListener('toggle', () => { uiState.vpOpen = vpDetails.open; });
 
   vpCard.querySelector('#vp-add-btn').addEventListener('click', () => {
     const label = window.prompt('为当前视角书签命名：', '');
@@ -535,5 +592,4 @@ export function renderScenePanel(container, ctx) {
   vpCard.querySelectorAll('[data-vp-del]').forEach((b) => {
     b.addEventListener('click', () => onDeleteViewpoint(b.dataset.vpDel));
   });
-  container.appendChild(vpCard);
 }

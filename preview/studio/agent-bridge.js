@@ -2,6 +2,17 @@
  * Agent Bridge — Scenario Prompt Composer & agent-inbox.json Task Queue
  */
 
+const ICONS = {
+  image:
+    '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 4.5-4.5 3.5 3.5 3-3L20 18"/>',
+};
+
+function icon(name, cls = '') {
+  const path = ICONS[name];
+  if (!path) return '';
+  return `<svg class="ui-icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
+
 export const PROMPT_TEMPLATES = [
   { id: 'script_edit', label: '1. 修改 Python 生成脚本' },
   { id: 'ai_3d_gen', label: '2. AI 3D 生成 / 重生成' },
@@ -34,20 +45,6 @@ export function composeAgentPrompt({
   const intent = userNotes?.trim() || '请按当前需求优化该资产并保持 XR 轻量预算。';
 
   if (templateId === 'script_edit') {
-    if (templateId === 'asset_refactor') {
-    const canonical = activeModel?.meta?.canonicalName || activeModel?.namingAudit?.suggestedFilename || 'prop_asset.glb';
-    return [
-      `请将已实装资产 \`@${assetPath}\` 规范重命名为 \`${canonical}\` 并同步迁移 Kotlin / Manifest 引用：`,
-      '',
-      '### 迁移要求',
-      `- 原路径: \`${assetPath}\` (ID: \`${activeModel?.id || ''}\`)`,
-      `- 目标规范名: \`${canonical}\``,
-      `- 影响面说明: ${intent}`,
-      '',
-      '请在独立 Worktree 中完成文件重命名、Kotlin 硬编码引用更新与 `./gradlew :app:testDebugUnitTest` 验证。',
-    ].join('\n');
-  }
-
   return [
       `请修改程序化生成脚本 \`@${scriptPath}\` 来更新资产 \`@${assetPath}\`：`,
       '',
@@ -66,20 +63,6 @@ export function composeAgentPrompt({
 
   if (templateId === 'ai_3d_gen') {
     const desc = activeModel?.meta?.description || activeModel?.meta?.displayName || activeModel?.name || '微缩空间摆件';
-    if (templateId === 'asset_refactor') {
-    const canonical = activeModel?.meta?.canonicalName || activeModel?.namingAudit?.suggestedFilename || 'prop_asset.glb';
-    return [
-      `请将已实装资产 \`@${assetPath}\` 规范重命名为 \`${canonical}\` 并同步迁移 Kotlin / Manifest 引用：`,
-      '',
-      '### 迁移要求',
-      `- 原路径: \`${assetPath}\` (ID: \`${activeModel?.id || ''}\`)`,
-      `- 目标规范名: \`${canonical}\``,
-      `- 影响面说明: ${intent}`,
-      '',
-      '请在独立 Worktree 中完成文件重命名、Kotlin 硬编码引用更新与 `./gradlew :app:testDebugUnitTest` 验证。',
-    ].join('\n');
-  }
-
   return [
       `请使用 AI 3D（\`pico-cli tool exec pico-sgs-cli-cn\` / Rodin / Tripo）生成或重生成摆件资产：`,
       '',
@@ -100,20 +83,6 @@ export function composeAgentPrompt({
     const enabledBehaviors = draftManifest
       ? Object.entries(draftManifest.enabled || {}).filter(([, v]) => v).map(([k]) => k).join(', ')
       : 'xr.model.glb, xr.portal.flip';
-    if (templateId === 'asset_refactor') {
-    const canonical = activeModel?.meta?.canonicalName || activeModel?.namingAudit?.suggestedFilename || 'prop_asset.glb';
-    return [
-      `请将已实装资产 \`@${assetPath}\` 规范重命名为 \`${canonical}\` 并同步迁移 Kotlin / Manifest 引用：`,
-      '',
-      '### 迁移要求',
-      `- 原路径: \`${assetPath}\` (ID: \`${activeModel?.id || ''}\`)`,
-      `- 目标规范名: \`${canonical}\``,
-      `- 影响面说明: ${intent}`,
-      '',
-      '请在独立 Worktree 中完成文件重命名、Kotlin 硬编码引用更新与 `./gradlew :app:testDebugUnitTest` 验证。',
-    ].join('\n');
-  }
-
   return [
       `请更新 XR 摆件包契约 \`@${bundlePath}\`（遵循 \`ArtifactManifestCodec.kt\` 与 \`diorama/xrkit/*.kt\`）：`,
       '',
@@ -195,8 +164,8 @@ export function renderAgentBridgePanel(container, state) {
   composer.className = 'panel-card';
   composer.innerHTML = `
     <div class="panel-card-title">
-      <span>Agent 协作 Prompt 组装器</span>
-      <button id="btn-snap-now" class="btn btn-sm" ${apiClient.isWritable() && activeModel ? '' : 'disabled'}>📷 截取 3D 视角</button>
+      <span>Prompt 组装</span>
+      <button id="btn-snap-now" class="btn btn-sm" ${apiClient.isWritable() && activeModel ? '' : 'disabled'}>${icon('image')}截取 3D 视角</button>
     </div>
     <label class="field-label">
       <span>协作场景模板</span>
@@ -213,8 +182,8 @@ export function renderAgentBridgePanel(container, state) {
       <textarea id="agent-notes-input" class="textarea" placeholder="描述你想让 Agent 调整的造型、材质、尺度或交互行为...">${escapeHtml(userNotes || '')}</textarea>
     </label>
     <pre id="agent-prompt-preview" class="code-block"></pre>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button id="btn-copy-prompt" class="btn btn-primary" style="flex:1;">复制富上下文 Prompt</button>
+    <div class="agent-cta-row">
+      <button id="btn-copy-prompt" class="btn btn-primary">复制富上下文 Prompt</button>
       <button id="btn-submit-inbox" class="btn btn-amber" ${apiClient.isWritable() ? '' : 'disabled'}>投递到 Inbox</button>
     </div>
   `;
@@ -264,8 +233,8 @@ export function renderAgentBridgePanel(container, state) {
   const filteredTasks = (inboxTasks || []).filter((t) => inboxFilter === 'all' || t.status === inboxFilter);
   inboxCard.innerHTML = `
     <div class="panel-card-title">
-      <span>Agent 任务收件箱 (${filteredTasks.length})</span>
-      <select id="inbox-filter-select" class="select" style="width:auto;padding:3px 8px;font-size:11px;">
+      <span>任务收件箱 (${filteredTasks.length})</span>
+      <select id="inbox-filter-select" class="select select-inline">
         <option value="all" ${inboxFilter === 'all' ? 'selected' : ''}>全部</option>
         <option value="pending" ${inboxFilter === 'pending' ? 'selected' : ''}>pending</option>
         <option value="in_progress" ${inboxFilter === 'in_progress' ? 'selected' : ''}>in_progress</option>
@@ -273,7 +242,7 @@ export function renderAgentBridgePanel(container, state) {
         <option value="dismissed" ${inboxFilter === 'dismissed' ? 'selected' : ''}>dismissed</option>
       </select>
     </div>
-    <div id="inbox-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <div id="inbox-list" class="task-list"></div>
   `;
   inboxCard.querySelector('#inbox-filter-select').addEventListener('change', (e) => onFilterChange(e.target.value));
   const listEl = inboxCard.querySelector('#inbox-list');
@@ -294,8 +263,8 @@ export function renderAgentBridgePanel(container, state) {
           <span class="pill ${badgeCls}">${escapeHtml(task.status)}</span>
         </div>
         <div class="mono-line">${escapeHtml(task.targetAssetId || '(全局任务)')}</div>
-        <div class="card-sub" style="max-height:56px;overflow:hidden;">${escapeHtml(task.prompt)}</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <div class="card-sub task-prompt">${escapeHtml(task.prompt)}</div>
+        <div class="button-row">
           <button class="btn btn-sm" data-claim>复制领单指令</button>
           ${task.targetAssetId ? `<button class="btn btn-sm" data-reload>定位资产</button>` : ''}
           ${task.status !== 'done' && apiClient.isWritable() ? `<button class="btn btn-sm btn-primary" data-done>标记完成</button>` : ''}

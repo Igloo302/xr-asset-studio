@@ -945,5 +945,37 @@ class AssetOrganizationTest(unittest.TestCase):
             server.server_close()
 
 
+class ExportGlbLockTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp_dir = Path(tempfile.mkdtemp(prefix="oxr_studio_export_"))
+        self.server = srv.StudioHTTPServer(("127.0.0.1", 0), repo_root=self.tmp_dir, quiet=True)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.thread.join(timeout=2.0)
+        self.server.server_close()
+        shutil.rmtree(self.tmp_dir, ignore_errors=True)
+
+    def test_export_glb_returns_409_when_lock_busy(self) -> None:
+        self.assertTrue(srv._EXPORT_GLB_LOCK.acquire(blocking=False))
+        try:
+            code, data = http_json(f"{self.base}/api/export-glb", method="POST", payload={})
+            self.assertEqual(409, code)
+            self.assertIs(False, data.get("ok"))
+            self.assertIn("in progress", data.get("error", ""))
+        finally:
+            srv._EXPORT_GLB_LOCK.release()
+
+    def test_export_glb_releases_lock_on_error(self) -> None:
+        code, data = http_json(f"{self.base}/api/export-glb", method="POST", payload={})
+        self.assertEqual(400, code)
+        self.assertIs(False, data.get("ok"))
+        self.assertTrue(srv._EXPORT_GLB_LOCK.acquire(timeout=2.0))
+        srv._EXPORT_GLB_LOCK.release()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -555,7 +555,7 @@ export function renderXrManifestPanel(container, state) {
   if (tapAndAliveConflict) {
     const warn = document.createElement('div');
     warn.className = 'warn-box';
-    warn.textContent = '⚠ 互斥提醒：TapElasticBehavior 源码禁止与 xr.anim.unlit_alive 同时启用（二者均写入 MODEL_BOUNCE_PIVOT）。建议只保留其中一项。';
+    warn.textContent = '互斥提醒：TapElasticBehavior 源码禁止与 xr.anim.unlit_alive 同时启用（二者均写入 MODEL_BOUNCE_PIVOT）。建议只保留其中一项。';
     container.appendChild(warn);
   }
 

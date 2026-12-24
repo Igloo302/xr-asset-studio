@@ -19,28 +19,41 @@
     <!-- Top Header -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-dot"></span>
-        <div>
+        <svg class="ui-icon brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3 20 7.5v9L12 21 4 16.5v-9L12 3Z" />
+          <path d="M12 3v9l8 4.5M12 12 4 16.5" />
+        </svg>
+        <div class="brand-text">
           <div class="brand-title">XR Asset Studio</div>
-          <div id="branch-label" class="brand-sub">加载工作区...</div>
+          <div id="branch-label" class="brand-sub">加载工作区…</div>
         </div>
       </div>
 
       <div class="topbar-center">
-        <input id="search-input" class="search-input" type="search" placeholder="搜索 .glb 模型、摆件包、脚本、原型或截图..." />
         <div class="mode-switch">
-          <button class="mode-btn active" data-center-mode="gallery">资产画廊</button>
-          <button class="mode-btn" data-center-mode="viewer">3D 检视台</button>
-          <button class="mode-btn" data-center-mode="compare">3D ↔ PICO 对比</button>
+          <button class="mode-btn active" data-center-mode="gallery">画廊</button>
+          <button class="mode-btn" data-center-mode="viewer">3D 检视</button>
+          <button class="mode-btn" data-center-mode="compare">PICO 对比</button>
           <button class="mode-btn" data-center-mode="scene">环境搭建</button>
         </div>
+        <input id="search-input" class="search-input" type="search" placeholder="搜索模型、摆件包、脚本、原型或截图…" />
       </div>
 
       <div class="topbar-right">
         <span id="toast-msg" class="pill pill-info" style="display:none;"></span>
-        <button id="hot-toast" class="hot-toast">⟳ 检测到仓库变动 · 点击刷新</button>
+        <button id="hot-toast" class="hot-toast">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-3.2-6.9" /><path d="M21 3v5h-5" />
+          </svg>
+          仓库有变动 · 刷新
+        </button>
         <span id="emu-pill" class="pill pill-info" style="display:none;">PICO · 未检测</span>
-        <span id="conn-pill" class="pill pill-ro">检测中...</span>
+        <span id="conn-pill" class="pill pill-ro">检测中…</span>
+        <button id="btn-toggle-drawer" class="btn-icon" title="折叠/展开右侧面板" aria-label="折叠或展开右侧面板" aria-expanded="true">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M15 4v16" />
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -56,10 +69,13 @@
     <div class="workspace">
       <!-- Left Rail -->
       <aside class="left-rail">
-        <div id="rail-nav" style="display:flex;flex-direction:column;gap:4px;"></div>
+        <div id="rail-nav" class="rail-nav"></div>
 
         <label class="rail-upload">
-          + 导入本地 .glb 临时检视
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" />
+          </svg>
+          <span>导入本地 .glb 临时检视</span>
           <input id="local-glb-input" type="file" accept=".glb,.gltf" />
         </label>
       </aside>
@@ -71,53 +87,86 @@
         <div id="viewer-stage" class="viewer-stage">
           <div class="viewer-toolbar">
             <div class="viewer-group">
-              <button class="btn btn-sm active" data-preset="golden">黄金微缩</button>
-              <button class="btn btn-sm" data-preset="daylight">清透日光</button>
-              <button class="btn btn-sm" data-preset="unlit">Unlit 原色</button>
+              <button class="btn btn-sm active" data-preset="golden">黄金</button>
+              <button class="btn btn-sm" data-preset="daylight">日光</button>
+              <button class="btn btn-sm" data-preset="unlit">Unlit</button>
               <button class="btn btn-sm" data-preset="wireframe">线框</button>
               <button class="btn btn-sm" data-preset="normals">法线</button>
-              <button class="btn btn-sm" data-preset="clay">中性灰 Clay</button>
-              <button class="btn btn-sm" data-preset="gaze-bloom">凝视琉璃晕染</button>
+              <button class="btn btn-sm" data-preset="clay">Clay</button>
+              <button class="btn btn-sm" data-preset="gaze-bloom">琉璃</button>
+            </div>
+
+            <span class="toolbar-sep"></span>
+
+            <div class="viewer-group">
+              <select id="cage-select" class="select select-inline" title="物理笼参考">
+                <option value="portal">Portal 0.36/0.42m</option>
+                <option value="standalone">Standalone 0.40m</option>
+                <option value="both">双笼叠加</option>
+                <option value="none">隐藏物理笼</option>
+              </select>
+              <select id="scale-mode-select" class="select select-inline" title="尺度模式">
+                <option value="normalized">尺度 Portal 适配</option>
+                <option value="native">尺度 1:1 米制</option>
+              </select>
             </div>
 
             <div class="viewer-group">
-              <select id="cage-select" class="select" style="width:auto;padding:4px 8px;font-size:11px;">
-                <option value="portal">物理笼: Portal 0.36m / 0.42m</option>
-                <option value="standalone">物理笼: Standalone 0.40m (720dp)</option>
-                <option value="both">物理笼: 双笼叠加</option>
-                <option value="none">隐藏物理笼</option>
-              </select>
-              <select id="scale-mode-select" class="select" style="width:auto;padding:4px 8px;font-size:11px;">
-                <option value="normalized">尺度: Portal 自动适配</option>
-                <option value="native">尺度: 1:1 原生米制</option>
-              </select>
-              <button id="btn-pick-mode" class="btn btn-sm">⌖ 3D 拾取</button>
-              <button id="btn-viewer-snap" class="btn btn-sm">📷 快照</button>
-              <button id="btn-viewer-set-thumb" class="btn btn-sm" title="将当前视角裁剪为 256×256 模型封面">🖼️ 设为缩略图</button>
+              <button id="btn-toggle-node-tree" class="btn btn-sm btn-icon-label" title="节点层级树" aria-expanded="false">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="8" y="3" width="8" height="4.5" rx="1.2" /><rect x="2.5" y="16.5" width="8" height="4.5" rx="1.2" /><rect x="13.5" y="16.5" width="8" height="4.5" rx="1.2" /><path d="M12 7.5v4.2M6.5 16.5v-4.8h11v4.8" />
+                </svg>
+                节点树
+              </button>
+              <button id="btn-pick-mode" class="btn btn-sm btn-icon-label" title="3D 表面拾取">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="1" />
+                </svg>
+                拾取
+              </button>
+              <button id="btn-viewer-snap" class="btn btn-sm btn-icon-label" title="保存当前视口快照">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 8.5h2.8L8.4 6h7.2l1.6 2.5H20a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5Z" /><circle cx="12" cy="13.5" r="3.2" />
+                </svg>
+                快照
+              </button>
+              <button id="btn-viewer-set-thumb" class="btn btn-sm btn-icon-label" title="将当前视角裁剪为 256×256 模型封面">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4.5" width="18" height="15" rx="2.2" /><circle cx="8.5" cy="9.5" r="1.6" /><path d="m4 17 4.5-4.5 3.5 3.5 3-3L20 18" />
+                </svg>
+                设为封面
+              </button>
             </div>
           </div>
 
           <div class="viewer-canvas-wrap">
             <div id="viewer-canvas-host" class="viewer-canvas-host">
               <div class="node-tree-overlay">
-                <div class="panel-card-title" style="font-size:11.5px;">
-                  <span>Node 层级树</span>
-                  <button id="btn-isolate-node" class="btn btn-sm">孤立选中</button>
+                <div class="panel-card-title">
+                  <span>节点层级树</span>
+                  <div class="panel-title-actions">
+                    <button id="btn-isolate-node" class="btn btn-sm">孤立选中</button>
+                    <button id="btn-close-node-tree" class="btn-icon" title="收起节点树" aria-label="收起节点树">
+                      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
-                <input id="node-filter-input" class="input" style="padding:4px 8px;font-size:11px;" placeholder="过滤节点名..." />
+                <input id="node-filter-input" class="input input-compact" placeholder="过滤节点名…" />
                 <div id="node-tree-list" class="node-tree-list"></div>
               </div>
 
               <div id="gaze-overlay" class="gaze-overlay">
-                <div id="gaze-hint">悬停模型触发水彩晕染 · 移开 1.2s 退回琉璃</div>
-                <label style="display:flex;justify-content:space-between;cursor:pointer;">
+                <div id="gaze-hint" class="card-sub">悬停模型触发水彩晕染 · 移开 1.2s 退回琉璃</div>
+                <label class="knob-head">
                   <span>锁定彩色 / 手动半径</span>
                   <input id="gaze-lock-chk" type="checkbox" />
                 </label>
-                <input id="gaze-radius-slider" type="range" min="0" max="100" step="1" value="100" style="display:none;accent-color:#5eead4;" />
+                <input id="gaze-radius-slider" type="range" min="0" max="100" step="1" value="100" class="range-hidden" />
               </div>
 
-              <div id="viewer-loading-badge" class="loading-badge">正在加载模型...</div>
+              <div id="viewer-loading-badge" class="loading-badge">正在加载模型…</div>
 
               <div class="viewer-hud-bottom">
                 <div id="viewer-pick-info" class="viewer-floating-box">
@@ -127,7 +176,7 @@
             </div>
 
             <div id="compare-pane" class="compare-pane">
-              <div class="panel-card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div class="panel-card-title">
                 <span>PICO 模拟器渲染参考图</span>
                 <button id="compare-emu-capture" class="btn btn-sm btn-primary" type="button">实拍刷新</button>
               </div>
@@ -142,53 +191,81 @@
           <div class="viewer-toolbar">
             <div class="viewer-group">
               <div class="cam-mode-switch">
-                <button id="btn-cam-orbit" class="cam-mode-btn active" title="全局俯瞰轨道漫游 (快捷键 V)">🌐 全局视角</button>
-                <button id="btn-cam-fps" class="cam-mode-btn" title="第一人称漫游视角 (快捷键 V)">🚶 第一人称</button>
+                <button id="btn-cam-orbit" class="cam-mode-btn active" title="全局俯瞰轨道漫游 (V)">全局视角</button>
+                <button id="btn-cam-fps" class="cam-mode-btn" title="第一人称漫游视角 (V)">第一人称</button>
               </div>
-              <span id="scene-orbit-tools" class="viewer-group">
-                <button class="btn btn-sm" data-gizmo="select" title="仅选中 (Q)">选择 Q</button>
-                <button class="btn btn-sm active btn-primary" data-gizmo="translate" title="移动 (W)">移动 W</button>
-                <button class="btn btn-sm" data-gizmo="rotate" title="旋转 (E)">旋转 E</button>
-                <button class="btn btn-sm" data-gizmo="scale" title="缩放 (R)">缩放 R</button>
-                <button id="btn-scene-snap" class="btn btn-sm" title="将选中对象落到下方表面或地面">⬇ 落地</button>
-                <button id="btn-scene-focus" class="btn btn-sm" title="聚焦选中对象 (F)">聚焦 F</button>
-              </span>
-              <span id="scene-fps-tools" class="viewer-group" style="display:none;">
-                <button class="btn btn-sm active btn-primary" data-fps-sub="walk" title="沿地面行走（固定眼高）">行走 Walk</button>
-                <button class="btn btn-sm" data-fps-sub="fly" title="自由飞行（Space/E 升，C/Q 降）">飞行 Fly</button>
-                <button class="btn btn-sm" data-eye-preset="0.45" title="微缩桌面视角">0.45m 微缩</button>
-                <button class="btn btn-sm" data-eye-preset="1.20" title="坐姿/儿童视角">1.2m</button>
-                <button class="btn btn-sm active btn-primary" data-eye-preset="1.65" title="成人站立眼高">1.65m 站立</button>
-                <button id="btn-fps-lock" class="btn btn-sm">🎯 锁定鼠标</button>
-              </span>
             </div>
 
-            <div class="viewer-group">
-              <button id="btn-scene-reset-cam" class="btn btn-sm">⟲ 复位视角</button>
-              <button id="btn-scene-snap-img" class="btn btn-sm">📷 快照</button>
-              <button id="btn-scene-save" class="btn btn-sm btn-primary">💾 保存环境</button>
+            <span class="toolbar-sep"></span>
+
+            <div class="viewer-group" id="scene-orbit-tools">
+              <button class="btn btn-sm" data-gizmo="select" title="仅选中 (Q)">选择</button>
+              <button class="btn btn-sm active btn-primary" data-gizmo="translate" title="移动 (W)">移动</button>
+              <button class="btn btn-sm" data-gizmo="rotate" title="旋转 (E)">旋转</button>
+              <button class="btn btn-sm" data-gizmo="scale" title="缩放 (R)">缩放</button>
+              <button id="btn-scene-snap" class="btn btn-sm" title="将选中对象落到下方表面或地面">落地</button>
+              <button id="btn-scene-focus" class="btn btn-sm" title="聚焦选中对象 (F)">聚焦</button>
+            </div>
+
+            <div class="viewer-group" id="scene-fps-tools" style="display:none;">
+              <button class="btn btn-sm active btn-primary" data-fps-sub="walk" title="沿地面行走（固定眼高）">行走</button>
+              <button class="btn btn-sm" data-fps-sub="fly" title="自由飞行（Space/E 升，C/Q 降）">飞行</button>
+              <button class="btn btn-sm" data-eye-preset="0.45" title="微缩桌面视角">0.45m</button>
+              <button class="btn btn-sm" data-eye-preset="1.20" title="坐姿/儿童视角">1.2m</button>
+              <button class="btn btn-sm active btn-primary" data-eye-preset="1.65" title="成人站立眼高">1.65m</button>
+              <button id="btn-fps-lock" class="btn btn-sm btn-icon-label" title="锁定鼠标环视">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="6" y="10.5" width="12" height="9" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+                </svg>
+                锁定鼠标
+              </button>
+            </div>
+
+            <div class="viewer-group viewer-group-end">
+              <button id="btn-scene-reset-cam" class="btn btn-sm btn-icon-label" title="复位相机">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3" /><path d="M3.5 4v5h5" />
+                </svg>
+                复位视角
+              </button>
+              <button id="btn-scene-snap-img" class="btn btn-sm btn-icon-label" title="保存环境快照">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 8.5h2.8L8.4 6h7.2l1.6 2.5H20a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5Z" /><circle cx="12" cy="13.5" r="3.2" />
+                </svg>
+                快照
+              </button>
+              <button id="btn-scene-save" class="btn btn-sm btn-primary btn-icon-label">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4.5 4.5h11L19.5 8.5v11A1.5 1.5 0 0 1 18 21H4.5A1.5 1.5 0 0 1 3 19.5v-13A1.5 1.5 0 0 1 4.5 4.5Z" /><path d="M7.5 4.5v5h7v-5M7.5 21v-6h9v6" />
+                </svg>
+                保存环境
+              </button>
             </div>
           </div>
 
           <div class="viewer-canvas-wrap">
             <div id="scene-canvas-host" class="viewer-canvas-host">
-              <div id="scene-overlay-tree" class="node-tree-overlay">
-                <div class="panel-card-title" style="font-size:11.5px;">
-                  <div style="display:flex;gap:4px;">
+              <div id="scene-overlay-tree" class="node-tree-overlay open">
+                <div class="panel-card-title">
+                  <div class="panel-title-actions">
                     <button id="sc-ov-tab-items" class="btn btn-sm btn-primary">实例</button>
                     <button id="sc-ov-tab-vps" class="btn btn-sm">视角</button>
                   </div>
-                  <button id="sc-ov-collapse" class="btn btn-sm" title="折叠/展开">收起</button>
+                  <button id="sc-ov-collapse" class="btn-icon" title="折叠/展开" aria-label="折叠或展开实例列表">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
                 </div>
                 <div id="scene-overlay-body" class="node-tree-list"></div>
               </div>
 
               <div id="fps-overlay" class="gaze-overlay">
-                <div class="panel-card-title" style="font-size:11.5px;">
+                <div class="panel-card-title">
                   <span>第一人称漫游参数</span>
                   <span id="fps-lock-pill" class="pill pill-info">拖拽环视</span>
                 </div>
-                <div class="card-sub" style="color:#b8e5ee;">
+                <div class="card-sub">
                   WASD / 方向键移动 · Shift 加速 · 拖拽或双击锁定鼠标环视 · V 切回全局
                 </div>
                 <div class="knob-row">
@@ -206,13 +283,13 @@
               </div>
 
               <div id="fps-crosshair" class="fps-crosshair"></div>
-              <div id="scene-loading-badge" class="loading-badge">正在装载环境资产...</div>
+              <div id="scene-loading-badge" class="loading-badge">正在装载环境资产…</div>
 
               <div class="viewer-hud-bottom">
                 <div id="scene-hud-info" class="viewer-floating-box">
                   全局视角：左键旋转 · 右键平移 · 滚轮缩放 · 点击选中物体 · V 切换第一人称
                 </div>
-                <div id="scene-cam-telemetry" class="viewer-floating-box mono-line" style="font-size:11px;">
+                <div id="scene-cam-telemetry" class="viewer-floating-box mono-line">
                   ORBIT · [0.00, 0.00, 0.00]
                 </div>
               </div>
@@ -226,7 +303,7 @@
         <div class="drawer-tabs">
           <button class="drawer-tab active" data-drawer-tab="inspect">体检</button>
           <button class="drawer-tab" data-drawer-tab="xr">XR 装配</button>
-          <button class="drawer-tab" data-drawer-tab="scene">环境编排</button>
+          <button class="drawer-tab" data-drawer-tab="scene">场景</button>
           <button class="drawer-tab" data-drawer-tab="pico">PICO</button>
           <button class="drawer-tab" data-drawer-tab="agent">Agent</button>
         </div>
@@ -238,10 +315,15 @@
   <!-- Embedded WebGL Prototype Modal -->
   <div id="stage-modal" class="modal">
     <div class="modal-bar">
-      <span id="stage-title" style="font-size:13px;font-weight:600;">原型预览</span>
-      <div style="display:flex;gap:8px;">
-        <a id="stage-external" class="btn btn-sm" href="#" target="_blank" rel="noopener">新窗口打开 ↗</a>
-        <button id="stage-close" class="btn btn-sm">关闭 ✕</button>
+      <span id="stage-title" class="modal-title">原型预览</span>
+      <div class="modal-actions">
+        <a id="stage-external" class="btn btn-sm btn-icon-label" href="#" target="_blank" rel="noopener">
+          新窗口打开
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V7.5A1.5 1.5 0 0 1 5 6h4.5" />
+          </svg>
+        </a>
+        <button id="stage-close" class="btn btn-sm">关闭</button>
       </div>
     </div>
     <iframe id="stage-frame" class="modal-frame" src="about:blank"></iframe>
@@ -250,8 +332,8 @@
   <!-- Lightbox Modal -->
   <div id="lightbox-modal" class="modal">
     <div class="modal-bar">
-      <span id="lightbox-title" style="font-size:13px;font-weight:600;">渲染验证截图</span>
-      <button id="lightbox-close" class="btn btn-sm">关闭 ✕</button>
+      <span id="lightbox-title" class="modal-title">渲染验证截图</span>
+      <button id="lightbox-close" class="btn btn-sm">关闭</button>
     </div>
     <div class="lightbox-body">
       <img id="lightbox-img" src="" alt="Preview" />

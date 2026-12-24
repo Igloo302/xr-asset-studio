@@ -11,33 +11,38 @@ export function createEmulatorPanel({ apiClient, getActiveBundle, onCapture, onN
   const root = document.createElement('div');
   root.className = 'emu-panel';
   root.innerHTML = `
-    <p class="card-sub">
-      控制本机 PICO 模拟器：一键 Debug 部署、空间实拍、日志配方回读与摆件热推送（Debug-only）。
-    </p>
-    <div id="emu-readonly-hint" class="banner-ro" style="display:none;margin-bottom:10px;">
-      静态只读模式无法连接模拟器，请运行 <code>python3 tools/asset_studio_server.py</code>。
-    </div>
-    <label class="knob-row">
-      <div class="knob-head"><span>设备序列号</span></div>
-      <input id="emu-serial-input" class="input mono-line" value="${DEFAULT_DEVICE}" />
-    </label>
-    <div class="emu-actions">
-      <button id="emu-btn-status" class="btn btn-sm">刷新状态</button>
-      <button id="emu-btn-start" class="btn btn-sm">启动模拟器</button>
-      <button id="emu-btn-deploy" class="btn btn-sm btn-primary">一键部署 Debug</button>
-    </div>
-    <div id="emu-status-line" class="mono-line card-sub">尚未检测</div>
-    <div id="emu-deploy-log" class="mono-line" style="font-size:11px;max-height:120px;overflow:auto;"></div>
-    <hr style="border-color:#1f3d48;margin:12px 0;" />
-    <div class="emu-actions">
-      <button id="emu-btn-capture" class="btn btn-sm btn-primary">空间实拍</button>
-      <button id="emu-btn-logs" class="btn btn-sm">拉取日志 / 配方</button>
-      <button id="emu-btn-hotpush" class="btn btn-sm">热推送当前摆件</button>
-    </div>
-    <div style="display:flex;gap:8px;margin:6px 0;">
-      <button id="emu-btn-copy-recipes" class="btn btn-sm" type="button" disabled>复制 JSON</button>
-    </div>
-    <div id="emu-recipes" class="mono-line" style="font-size:11px;white-space:pre-wrap;"></div>
+    <section class="panel-card">
+      <div class="panel-card-title"><span>设备连接与部署</span></div>
+      <p class="card-sub">
+        控制本机 PICO 模拟器：一键 Debug 部署、空间实拍、日志配方回读与摆件热推送（Debug-only）。
+      </p>
+      <div id="emu-readonly-hint" class="banner-ro">
+        静态只读模式无法连接模拟器，请运行 <code>python3 tools/asset_studio_server.py</code>。
+      </div>
+      <label class="field-label">
+        <span>设备序列号</span>
+        <input id="emu-serial-input" class="input mono-line" value="${DEFAULT_DEVICE}" />
+      </label>
+      <div class="emu-actions">
+        <button id="emu-btn-status" class="btn btn-sm">刷新状态</button>
+        <button id="emu-btn-start" class="btn btn-sm">启动模拟器</button>
+        <button id="emu-btn-deploy" class="btn btn-sm btn-primary">一键部署 Debug</button>
+      </div>
+      <div id="emu-status-line" class="emu-status-line">尚未检测</div>
+      <pre id="emu-deploy-log" class="emu-log"></pre>
+    </section>
+    <section class="panel-card">
+      <div class="panel-card-title"><span>空间实拍、配方与热推</span></div>
+      <div class="emu-actions">
+        <button id="emu-btn-capture" class="btn btn-sm btn-primary">空间实拍</button>
+        <button id="emu-btn-logs" class="btn btn-sm">拉取日志 / 配方</button>
+        <button id="emu-btn-hotpush" class="btn btn-sm">热推送当前摆件</button>
+      </div>
+      <div class="button-row">
+        <button id="emu-btn-copy-recipes" class="btn btn-sm" type="button" disabled>复制 JSON</button>
+      </div>
+      <pre id="emu-recipes" class="emu-log"></pre>
+    </section>
   `;
 
   const serialInput = root.querySelector('#emu-serial-input');
@@ -50,7 +55,7 @@ export function createEmulatorPanel({ apiClient, getActiveBundle, onCapture, onN
 
   function syncReadonly() {
     const ro = !apiClient.isWritable();
-    roHint.style.display = ro ? 'block' : 'none';
+    roHint.classList.toggle('visible', ro);
     root.querySelectorAll('button').forEach((btn) => {
       btn.disabled = ro;
     });

@@ -79,6 +79,9 @@ const state = {
   autoThumbStarted: false,
   sceneCompilePreview: null,
   sceneHotPushStatus: '',
+  filtersOpen: null,
+  nodeTreeOpen: false,
+  exportingGlb: false,
 };
 
 let viewer = null;
@@ -140,9 +143,11 @@ const el = {
   lightboxImg: document.getElementById('lightbox-img'),
 };
 
-function notify(msg) {
+function notify(msg, isError = false) {
+  el.toastMsg.className = `pill ${isError ? 'pill-fail' : 'pill-info'}`;
   el.toastMsg.textContent = msg;
-  el.toastMsg.style.display = 'inline-flex';
+  el.toastMsg.title = msg;
+  el.toastMsg.style.display = 'inline-block';
   clearTimeout(notify._t);
   notify._t = setTimeout(() => {
     el.toastMsg.style.display = 'none';
@@ -155,6 +160,54 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+const ICON_PATHS = {
+  layers: '<path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 12 8 4.5 8-4.5"/><path d="m4 16.5 8 4.5 8-4.5"/>',
+  package: '<path d="M12 3 20 7.5v9L12 21 4 16.5v-9L12 3Z"/><path d="M12 12v9M4 7.5 12 12l8-4.5"/>',
+  cube: '<path d="M12 3 20 7.5v9L12 21 4 16.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/>',
+  blocks: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.3"/><path d="M13.5 6.5h7M6.5 13.5v7"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/>',
+  code: '<path d="m9 8-4.5 4L9 16M15 8l4.5 4L15 16"/>',
+  image: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 4.5-4.5 3.5 3.5 3-3L20 18"/>',
+  inbox: '<path d="M3.5 12.5h4l1.5 2.5h6l1.5-2.5h4"/><path d="M4.6 6.2 3.5 12.5v5A1.5 1.5 0 0 0 5 19h14a1.5 1.5 0 0 0 1.5-1.5v-5l-1.1-6.3A1.5 1.5 0 0 0 17.9 5H6.1a1.5 1.5 0 0 0-1.5 1.2Z"/>',
+  download: '<path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 19.5h16"/>',
+  tag: '<path d="M4 4h7.6L20 12.4 12.4 20 4 11.6V4Z"/><circle cx="8" cy="8" r="1.3"/>',
+  activity: '<path d="M3 12h3.5l2.5-6 4 12 2.5-6H21"/>',
+  unlink: '<path d="M9.5 14.5 7 17a3.5 3.5 0 0 1-5-5l2.5-2.5"/><path d="m14.5 9.5 2.5-2.5a3.5 3.5 0 0 1 5 5L19.5 14.5"/><path d="M4 4l16 16"/>',
+  star: '<path d="m12 4 2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9L9.6 9 12 4Z"/>',
+  refresh: '<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 4v4.5H16"/>',
+  external: '<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V7.5A1.5 1.5 0 0 1 5 6h4.5"/>',
+  play: '<path d="M8 5.5 18.5 12 8 18.5V5.5Z"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 5.5A1.5 1.5 0 0 0 14 4H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5"/>',
+  folder: '<path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 20.5H5A1.5 1.5 0 0 1 3.5 19V6.5Z"/>',
+};
+
+function uiIcon(name, cls = '') {
+  const path = ICON_PATHS[name];
+  if (!path) return '';
+  return `<svg class="ui-icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
+
+function cardBodyHtml({ title, subtitle, subtitleTitle, badge, metric, metricTitle, action }) {
+  const sub = subtitle || '';
+  const metricText = metric || '';
+  const footHtml = (metricText || action)
+    ? `
+    <div class="asset-card-foot">
+      <span class="card-metric" title="${escapeHtml(metricTitle || metricText)}">${escapeHtml(metricText)}</span>
+      <div class="card-actions">${action || ''}</div>
+    </div>`
+    : '';
+  return `
+    <div class="asset-card-body">
+      <div class="asset-card-title-row">
+        <h3 class="card-title" title="${escapeHtml(title || '')}">${escapeHtml(title || '')}</h3>
+        ${badge || ''}
+      </div>
+      <p class="card-sub" title="${escapeHtml(subtitleTitle || sub)}">${escapeHtml(sub)}</p>
+    </div>${footHtml}
+  `;
 }
 
 function thumbUrlWithVersion(url) {
@@ -183,7 +236,7 @@ function buildCardThumbHtml(item, opts = {}) {
     : '';
   const canRegen = !!item.webUrl && item.category === 'models';
   const regenHtml = canRegen
-    ? `<button type="button" class="card-thumb-regen" title="重新渲染缩略图">↻</button>`
+    ? `<button type="button" class="card-thumb-regen" title="重新渲染缩略图" aria-label="重新渲染缩略图">${uiIcon('refresh')}</button>`
     : '';
   const wrapClass = opts.compact ? 'card-thumb-wrap card-thumb-wrap--compact' : 'card-thumb-wrap';
 
@@ -331,7 +384,7 @@ function updateThumbProgressUi() {
   if (state.thumbProgress) {
     btn.textContent = `${state.thumbProgress} (点击取消)`;
   } else {
-    btn.textContent = '批量生成 3D 缩略图';
+    btn.textContent = '缩略图';
   }
 }
 
@@ -399,21 +452,21 @@ function renderConnectionUi() {
 function renderRail() {
   const c = state.catalog?.counts || {};
   const items = [
-    { id: 'all', label: '全部资产总览', count: (c.models || 0) + (c.bundles || 0) + (c.prototypes || 0) },
-    { id: 'bundles', label: 'App XR 摆件包', count: c.bundles || 0 },
-    { id: 'models', label: 'GLB 3D 模型', count: c.models || 0 },
-    { id: 'modular_kit', label: '模块化拆分件', count: c.modularKit || 0 },
-    { id: 'prototypes', label: 'WebGL 实验原型', count: c.prototypes || 0 },
-    { id: 'generators', label: 'Python 生成脚本', count: c.generators || 0 },
-    { id: 'concepts', label: '概念图与渲染截图', count: (c.concepts || 0) + (c.screenshots || 0) },
-    { id: 'inbox', label: 'Agent 任务收件箱', count: c.inboxPending || 0 },
+    { id: 'all', label: '全部资产总览', icon: 'layers', count: (c.models || 0) + (c.bundles || 0) + (c.prototypes || 0) },
+    { id: 'bundles', label: 'App XR 摆件包', icon: 'package', count: c.bundles || 0 },
+    { id: 'models', label: 'GLB 3D 模型', icon: 'cube', count: c.models || 0 },
+    { id: 'modular_kit', label: '模块化拆分件', icon: 'blocks', count: c.modularKit || 0 },
+    { id: 'prototypes', label: 'WebGL 实验原型', icon: 'monitor', count: c.prototypes || 0 },
+    { id: 'generators', label: 'Python 生成脚本', icon: 'code', count: c.generators || 0 },
+    { id: 'concepts', label: '概念图与渲染截图', icon: 'image', count: (c.concepts || 0) + (c.screenshots || 0) },
+    { id: 'inbox', label: 'Agent 任务收件箱', icon: 'inbox', count: c.inboxPending || 0 },
   ];
 
-  el.railNav.innerHTML = `<div class="rail-group-title">资产分类</div>`;
+  el.railNav.innerHTML = `<div class="rail-group-title">资产库</div>`;
   items.forEach((it) => {
     const btn = document.createElement('button');
     btn.className = `rail-item ${state.category === it.id ? 'active' : ''}`;
-    btn.innerHTML = `<span>${it.label}</span><span class="rail-count">${it.count}</span>`;
+    btn.innerHTML = `${uiIcon(it.icon)}<span class="rail-item-label">${it.label}</span><span class="rail-count">${it.count}</span>`;
     btn.addEventListener('click', () => {
       state.category = it.id;
       state.smartFolder = null;
@@ -432,21 +485,21 @@ function renderRail() {
 
   // Smart Folders
   const smartFolders = [
-    { id: 'unorganized', label: '📥 待整理', count: c.unorganized || 0 },
-    { id: 'naming_warn', label: '⚠️ 命名待规范', count: c.namingWarn || 0 },
-    { id: 'xr_issues', label: '🔥 XR 预算告警', count: c.xrIssues || 0 },
-    { id: 'orphans', label: '🧩 孤立未引用', count: c.orphans || 0 },
-    { id: 'top_rated', label: '⭐ 4★+ 精选', count: '' },
+    { id: 'unorganized', label: '待整理', icon: 'download', count: c.unorganized || 0 },
+    { id: 'naming_warn', label: '命名待规范', icon: 'tag', count: c.namingWarn || 0 },
+    { id: 'xr_issues', label: 'XR 预算告警', icon: 'activity', count: c.xrIssues || 0 },
+    { id: 'orphans', label: '孤立未引用', icon: 'unlink', count: c.orphans || 0 },
+    { id: 'top_rated', label: '4★+ 精选', icon: 'star', count: '' },
   ];
   const sfTitle = document.createElement('div');
   sfTitle.className = 'rail-section-title';
-  sfTitle.innerHTML = '<span>智能文件夹</span>';
+  sfTitle.innerHTML = '<span>智能视图</span>';
   el.railNav.appendChild(sfTitle);
 
   smartFolders.forEach((sf) => {
     const btn = document.createElement('button');
     btn.className = `rail-item ${state.smartFolder === sf.id ? 'active' : ''}`;
-    btn.innerHTML = `<span>${sf.label}</span>${sf.count !== '' ? `<span class="rail-count">${sf.count}</span>` : ''}`;
+    btn.innerHTML = `${uiIcon(sf.icon)}<span class="rail-item-label">${sf.label}</span>${sf.count !== '' ? `<span class="rail-count">${sf.count}</span>` : ''}`;
     btn.addEventListener('click', () => {
       state.smartFolder = state.smartFolder === sf.id ? null : sf.id;
       state.category = 'all';
@@ -465,10 +518,17 @@ function renderRail() {
   colTitle.innerHTML = `<span>虚拟集合</span>${apiClient.isWritable() ? '<button class="rail-mini-btn" id="btn-manage-cols">管理</button>' : ''}`;
   el.railNav.appendChild(colTitle);
 
+  if (!cols.length) {
+    const hint = document.createElement('div');
+    hint.className = 'rail-empty';
+    hint.textContent = '暂无虚拟集合';
+    el.railNav.appendChild(hint);
+  }
+
   cols.forEach((col) => {
     const btn = document.createElement('button');
     btn.className = `rail-item ${state.filterCollection === col.id ? 'active' : ''}`;
-    btn.innerHTML = `<span><i class="col-dot" style="background:${escapeHtml(col.color || '#4cc9f0')}"></i>${escapeHtml(col.name)}</span>`;
+    btn.innerHTML = `<i class="col-dot" style="background:${escapeHtml(col.color || 'var(--accent)')}"></i><span class="rail-item-label">${escapeHtml(col.name)}</span>`;
     btn.addEventListener('click', () => {
       state.filterCollection = state.filterCollection === col.id ? 'all' : col.id;
       state.smartFolder = null;
@@ -911,6 +971,17 @@ async function runThumbnailQueue(models, opts = {}) {
   }
 }
 
+function countActiveFilters() {
+  return [
+    state.filterAssetType,
+    state.filterStage,
+    state.filterSource,
+    state.filterNaming,
+    state.filterXr,
+    state.filterRating,
+  ].filter((v) => v !== 'all').length;
+}
+
 function renderOrgToolbar(container) {
   const bar = document.createElement('div');
   bar.className = 'org-toolbar';
@@ -925,46 +996,73 @@ function renderOrgToolbar(container) {
     (s) => `<option value="${s.id}" ${state.filterSource === s.id ? 'selected' : ''}>${s.label}</option>`
   ).join('');
 
+  const activeCount = countActiveFilters();
+  const trayOpen = state.filtersOpen ?? activeCount > 0;
+
   bar.innerHTML = `
-    <select id="org-filter-type" class="org-select"><option value="all">全部类型</option>${typeOpts}</select>
-    <select id="org-filter-stage" class="org-select"><option value="all">全部阶段</option>${stageOpts}</select>
-    <select id="org-filter-source" class="org-select"><option value="all">全部来源</option>${srcOpts}</select>
-    <select id="org-filter-naming" class="org-select">
-      <option value="all" ${state.filterNaming === 'all' ? 'selected' : ''}>命名状态</option>
-      <option value="pass" ${state.filterNaming === 'pass' ? 'selected' : ''}>✅ 规范</option>
-      <option value="warn" ${state.filterNaming === 'warn' ? 'selected' : ''}>⚠️ 待规范</option>
-    </select>
-    <select id="org-filter-xr" class="org-select">
-      <option value="all" ${state.filterXr === 'all' ? 'selected' : ''}>XR 合规</option>
-      <option value="pass" ${state.filterXr === 'pass' ? 'selected' : ''}>✅ PASS</option>
-      <option value="warn" ${state.filterXr === 'warn' ? 'selected' : ''}>⚠️ WARN</option>
-      <option value="fail" ${state.filterXr === 'fail' ? 'selected' : ''}>❌ FAIL</option>
-    </select>
-    <select id="org-filter-rating" class="org-select">
-      <option value="all" ${state.filterRating === 'all' ? 'selected' : ''}>星级筛选</option>
-      <option value="5" ${state.filterRating === '5' ? 'selected' : ''}>5★ 精选</option>
-      <option value="4" ${state.filterRating === '4' ? 'selected' : ''}>4★ 及以上</option>
-      <option value="3" ${state.filterRating === '3' ? 'selected' : ''}>3★ 及以上</option>
-    </select>
-    <select id="org-sort-by" class="org-select">
-      <option value="name" ${state.sortBy === 'name' ? 'selected' : ''}>排序: 名称</option>
-      <option value="completeness" ${state.sortBy === 'completeness' ? 'selected' : ''}>排序: 完整度</option>
-      <option value="rating" ${state.sortBy === 'rating' ? 'selected' : ''}>排序: 星级</option>
-      <option value="tris" ${state.sortBy === 'tris' ? 'selected' : ''}>排序: 面数</option>
-      <option value="size" ${state.sortBy === 'size' ? 'selected' : ''}>排序: 体积</option>
-    </select>
-    <div class="view-switcher">
-      <button data-view="grid" class="${state.viewMode === 'grid' ? 'active' : ''}">网格</button>
-      <button data-view="table" class="${state.viewMode === 'table' ? 'active' : ''}">表格</button>
-      <button data-view="kanban" class="${state.viewMode === 'kanban' ? 'active' : ''}">看板</button>
+    <div class="org-toolbar-main">
+      <div class="view-switcher">
+        <button data-view="grid" class="${state.viewMode === 'grid' ? 'active' : ''}">网格</button>
+        <button data-view="table" class="${state.viewMode === 'table' ? 'active' : ''}">表格</button>
+        <button data-view="kanban" class="${state.viewMode === 'kanban' ? 'active' : ''}">看板</button>
+      </div>
+      <select id="org-sort-by" class="org-select">
+        <option value="name" ${state.sortBy === 'name' ? 'selected' : ''}>排序: 名称</option>
+        <option value="completeness" ${state.sortBy === 'completeness' ? 'selected' : ''}>排序: 完整度</option>
+        <option value="rating" ${state.sortBy === 'rating' ? 'selected' : ''}>排序: 星级</option>
+        <option value="tris" ${state.sortBy === 'tris' ? 'selected' : ''}>排序: 面数</option>
+        <option value="size" ${state.sortBy === 'size' ? 'selected' : ''}>排序: 体积</option>
+      </select>
+      <button class="btn btn-sm" id="org-filter-toggle" aria-expanded="${trayOpen ? 'true' : 'false'}">
+        筛选${activeCount ? ` <span class="filter-count">${activeCount}</span>` : ''}
+      </button>
+      <div class="org-toolbar-actions">
+        <button class="btn btn-sm ${state.batchMode ? 'active' : ''}" id="org-batch-toggle">多选</button>
+        <button class="btn btn-sm" id="org-gen-thumbs">
+          ${state.thumbProgress ? escapeHtml(state.thumbProgress) + ' (点击取消)' : '缩略图'}
+        </button>
+        <button class="btn btn-sm" id="org-export-json">导出审计</button>
+      </div>
     </div>
-    <button class="btn btn-sm ${state.batchMode ? 'active' : ''}" id="org-batch-toggle">批量多选</button>
-    <button class="btn btn-sm" id="org-gen-thumbs">
-      ${state.thumbProgress ? escapeHtml(state.thumbProgress) + ' (点击取消)' : '批量生成 3D 缩略图'}
-    </button>
-    <button class="btn btn-sm" id="org-export-json">导出审计 JSON</button>
+    <div class="org-filter-tray" id="org-filter-tray" ${trayOpen ? '' : 'hidden'}>
+      <select id="org-filter-type" class="org-select"><option value="all" ${state.filterAssetType === 'all' ? 'selected' : ''}>全部类型</option>${typeOpts}</select>
+      <select id="org-filter-stage" class="org-select"><option value="all" ${state.filterStage === 'all' ? 'selected' : ''}>全部阶段</option>${stageOpts}</select>
+      <select id="org-filter-source" class="org-select"><option value="all" ${state.filterSource === 'all' ? 'selected' : ''}>全部来源</option>${srcOpts}</select>
+      <select id="org-filter-naming" class="org-select">
+        <option value="all" ${state.filterNaming === 'all' ? 'selected' : ''}>命名状态</option>
+        <option value="pass" ${state.filterNaming === 'pass' ? 'selected' : ''}>规范</option>
+        <option value="warn" ${state.filterNaming === 'warn' ? 'selected' : ''}>待规范</option>
+      </select>
+      <select id="org-filter-xr" class="org-select">
+        <option value="all" ${state.filterXr === 'all' ? 'selected' : ''}>XR 合规</option>
+        <option value="pass" ${state.filterXr === 'pass' ? 'selected' : ''}>PASS</option>
+        <option value="warn" ${state.filterXr === 'warn' ? 'selected' : ''}>WARN</option>
+        <option value="fail" ${state.filterXr === 'fail' ? 'selected' : ''}>FAIL</option>
+      </select>
+      <select id="org-filter-rating" class="org-select">
+        <option value="all" ${state.filterRating === 'all' ? 'selected' : ''}>星级筛选</option>
+        <option value="5" ${state.filterRating === '5' ? 'selected' : ''}>5★ 精选</option>
+        <option value="4" ${state.filterRating === '4' ? 'selected' : ''}>4★ 及以上</option>
+        <option value="3" ${state.filterRating === '3' ? 'selected' : ''}>3★ 及以上</option>
+      </select>
+      <button class="btn btn-sm btn-ghost" id="org-filter-reset">重置筛选</button>
+    </div>
   `;
 
+  bar.querySelector('#org-filter-toggle')?.addEventListener('click', () => {
+    state.filtersOpen = !trayOpen;
+    renderGallery();
+  });
+  bar.querySelector('#org-filter-reset')?.addEventListener('click', () => {
+    state.filterAssetType = 'all';
+    state.filterStage = 'all';
+    state.filterSource = 'all';
+    state.filterNaming = 'all';
+    state.filterXr = 'all';
+    state.filterRating = 'all';
+    state.filtersOpen = null;
+    renderGallery();
+  });
   bar.querySelector('#org-filter-type')?.addEventListener('change', (e) => {
     state.filterAssetType = e.target.value;
     renderGallery();
@@ -1133,14 +1231,17 @@ function renderGallery() {
     filtered.forEach((it) => {
       const card = document.createElement('article');
       card.className = `asset-card ${state.activeModel?.id === it.id ? 'selected' : ''}`;
+      const namingOk = it.namingAudit?.status === 'pass';
+      const stageLabel = getStageSpec(it.meta?.pipelineStage || 'inbox').label;
       card.innerHTML = `
         ${buildCardThumbHtml(it)}
-        <div class="card-top">
-          <span class="pill">${escapeHtml(getTypeSpec(it.assetType).short)}</span>
-          <span class="pill ${it.namingAudit?.status === 'pass' ? 'naming-badge-pass' : 'naming-badge-warn'}">${it.namingAudit?.status === 'pass' ? '规范' : '待规范'}</span>
-        </div>
-        <h3 class="card-title" style="margin-top:6px;">${escapeHtml(it.meta?.displayName || it.name || it.id)}</h3>
-        <p class="card-sub">${escapeHtml(it.repoPath || it.id)}</p>
+        ${cardBodyHtml({
+          title: it.meta?.displayName || it.name || it.id,
+          subtitle: it.repoPath || it.id,
+          badge: `<span class="status-badge ${namingOk ? 'status-badge--pass' : 'status-badge--warn'}">${namingOk ? '规范' : '待规范'}</span>`,
+          metric: `${getTypeSpec(it.assetType).short} · ${stageLabel} · ${it.completeness?.score ?? 0}%`,
+          metricTitle: it.repoPath || it.id,
+        })}
       `;
       wireCardThumbEvents(card);
       card.addEventListener('click', () => {
@@ -1160,6 +1261,7 @@ function renderGallery() {
       state.filterXr = 'all';
       state.filterRating = 'all';
       state.filterCollection = 'all';
+      state.filtersOpen = null;
       renderRail();
       renderGallery();
     });
@@ -1187,24 +1289,17 @@ function renderGallery() {
         const m = b.manifest || {};
         const behCount = (m.behaviors || []).length;
         const bundleItem = { ...b, assetType: b.assetType || 'bundle', category: 'bundles', name: m.title || b.bundleDir };
+        const accessLabel = m.accessLevel || 'FREE';
         card.innerHTML = `
           ${buildCardThumbHtml(bundleItem, { showCheckbox: false })}
-          <div>
-            <div class="card-top">
-              <span class="pill pill-info">${escapeHtml(m.style || 'BUNDLE')}</span>
-              <span class="pill ${m.accessLevel === 'LOCKED_PRO' ? 'pill-warn' : 'pill-pass'}">${escapeHtml(m.accessLevel || 'FREE')}</span>
-            </div>
-            <h3 class="card-title" style="margin-top:8px;">${escapeHtml(m.title || b.bundleDir)}</h3>
-            <p class="card-sub">${escapeHtml(m.subtitle || b.repoPath)}</p>
-          </div>
-          <div class="chip-row">
-            <span class="chip">${behCount} 个积木</span>
-            ${b.referencedModel ? `<span class="chip">${escapeHtml(b.referencedModel)}</span>` : ''}
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-            <button class="btn btn-sm btn-primary" data-bundle-place>+ 放入环境</button>
-            <button class="btn btn-sm" data-bundle-import>导入为场景</button>
-          </div>
+          ${cardBodyHtml({
+            title: m.title || b.bundleDir,
+            subtitle: m.subtitle || b.repoPath,
+            badge: `<span class="status-badge ${m.accessLevel === 'LOCKED_PRO' ? 'status-badge--warn' : 'status-badge--pass'}">${escapeHtml(accessLabel)}</span>`,
+            metric: `${m.style || 'BUNDLE'} · ${behCount} 个积木`,
+            metricTitle: b.referencedModel ? `${m.style || 'BUNDLE'} · ${behCount} 个积木 · ${b.referencedModel}` : '',
+            action: `<button class="btn btn-sm" data-bundle-import>导入为场景</button><button class="btn btn-sm btn-primary" data-bundle-place>+ 放入场景</button>`,
+          })}
         `;
         wireCardThumbEvents(card);
         card.querySelector('[data-bundle-place]')?.addEventListener('click', async (e) => {
@@ -1252,31 +1347,25 @@ function renderGallery() {
           sizeMeters: ins.sizeMeters || [0, 0, 0],
           isModularKit: m.bucket === 'modular_kit',
         });
-        const statusPill = comp.overall === 'pass' ? 'pill-pass' : comp.overall === 'warn' ? 'pill-warn' : 'pill-fail';
-        const locPill = m.location === 'in_app' ? 'pill-info' : 'pill-warn';
+        const statusCls = comp.overall === 'pass' ? 'status-badge--pass' : comp.overall === 'warn' ? 'status-badge--warn' : 'status-badge--fail';
         const card = document.createElement('article');
         card.className = `asset-card ${state.activeModel?.id === m.id ? 'selected' : ''}`;
         const dims = ins.sizeMeters ? ins.sizeMeters.map((v) => Number(v).toFixed(2)).join('×') + 'm' : '待检视';
         const modelItem = { ...m, assetType: m.assetType || 'hero_prop', category: 'models' };
+        const sizeText = ins.fileSizeMB != null ? `${Number(ins.fileSizeMB).toFixed(2)} MB` : '— MB';
+        const trisText = ins.trianglesCount ? `${Math.round(ins.trianglesCount).toLocaleString()} tris` : '— tris';
+        const metricParts = [sizeText, trisText, dims];
+        if (ins.hasUnlit) metricParts.push('Unlit');
         card.innerHTML = `
           ${buildCardThumbHtml(modelItem, { showCheckbox: false })}
-          <div>
-            <div class="card-top">
-              <span class="pill ${locPill}">${m.location === 'in_app' ? '已接入 App' : '仅在 Preview'}</span>
-              <span class="pill ${statusPill}">XR: ${comp.overall.toUpperCase()}</span>
-            </div>
-            <h3 class="card-title" style="margin-top:8px;">${escapeHtml(m.meta?.displayName || m.name)}</h3>
-            <p class="card-sub">${escapeHtml(m.meta?.description || m.repoPath)}</p>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <div class="chip-row">
-              <span class="chip">${ins.fileSizeMB ?? '?'} MB</span>
-              <span class="chip">${ins.trianglesCount ? Math.round(ins.trianglesCount).toLocaleString() + ' tris' : '? tris'}</span>
-              <span class="chip">${dims}</span>
-              ${ins.hasUnlit ? `<span class="chip">Unlit</span>` : ''}
-            </div>
-            <button class="btn btn-sm" data-send-scene title="把该素材放入大环境进行漫游搭建">+ 放入环境</button>
-          </div>
+          ${cardBodyHtml({
+            title: m.meta?.displayName || m.name,
+            subtitle: m.meta?.description || m.repoPath,
+            badge: `<span class="status-badge ${statusCls}">XR ${comp.overall.toUpperCase()}</span>`,
+            metric: metricParts.join(' · '),
+            metricTitle: `${m.repoPath || m.name} · ${m.location === 'in_app' ? '已接入 App' : '仅在 Preview'}`,
+            action: `<button class="btn btn-sm btn-ghost" data-send-scene title="把该素材放入大场景进行漫游搭建">+ 放入场景</button>`,
+          })}
         `;
         wireCardThumbEvents(card);
         card.querySelector('[data-send-scene]').addEventListener('click', async (e) => {
@@ -1309,17 +1398,13 @@ function renderGallery() {
         const protoItem = { ...p, assetType: p.assetType || 'fx_shader', category: 'prototypes', name: p.name || p.title };
         card.innerHTML = `
           ${buildCardThumbHtml(protoItem, { showCheckbox: false })}
-          <div>
-            <div class="card-top">
-              <span class="pill pill-info">${p.isLegacyViewer ? '兼容检视器' : 'WebGL 原型'}</span>
-              <span class="mono-line">${escapeHtml(p.name)}</span>
-            </div>
-            <h3 class="card-title" style="margin-top:8px;">${escapeHtml(p.title)}</h3>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <a class="btn btn-primary" style="flex:1;" href="${escapeHtml(p.webUrl)}" target="_blank" rel="noopener">新窗口打开 ↗</a>
-            <button class="btn" data-embed>内嵌预览</button>
-          </div>
+          ${cardBodyHtml({
+            title: p.title,
+            subtitle: p.name || p.repoPath,
+            badge: `<span class="status-badge status-badge--info">${p.isLegacyViewer ? '兼容检视器' : 'WebGL 原型'}</span>`,
+            metric: p.repoPath || p.name,
+            action: `<button class="btn btn-sm" data-embed>内嵌</button><a class="btn btn-sm btn-primary" href="${escapeHtml(p.webUrl)}" target="_blank" rel="noopener">打开</a>`,
+          })}
         `;
         wireCardThumbEvents(card);
         card.querySelector('[data-embed]').addEventListener('click', (e) => {
@@ -1354,19 +1439,16 @@ function renderGallery() {
         const card = document.createElement('article');
         card.className = 'asset-card';
         const genItem = { ...g, assetType: g.assetType || 'generator', category: 'generators', name: g.name };
+        const outputs = (g.outputGlbs || []).join(', ');
         card.innerHTML = `
           ${buildCardThumbHtml(genItem, { showCheckbox: false })}
-          <div>
-            <div class="card-top">
-              <span class="pill pill-info">Python BPY/Gen</span>
-              <span class="mono-line">${escapeHtml(g.path)}</span>
-            </div>
-            <h3 class="card-title" style="margin-top:8px;">${escapeHtml(g.name)}</h3>
-            <p class="card-sub">${escapeHtml(g.summary)}</p>
-          </div>
-          <div class="chip-row">
-            ${(g.outputGlbs || []).map((o) => `<span class="chip">${escapeHtml(o)}</span>`).join('')}
-          </div>
+          ${cardBodyHtml({
+            title: g.name,
+            subtitle: g.summary || g.path,
+            badge: `<span class="status-badge status-badge--info">脚本</span>`,
+            metric: outputs || g.path,
+            metricTitle: outputs ? `${g.path} → ${outputs}` : g.path,
+          })}
         `;
         wireCardThumbEvents(card);
         grid.appendChild(card);
@@ -1392,10 +1474,11 @@ function renderGallery() {
       const conceptItem = { ...c, assetType: c.assetType || 'concept', category: 'concepts', thumbnailUrl: c.thumbnailUrl || c.webUrl };
       card.innerHTML = `
         ${buildCardThumbHtml(conceptItem, { showCheckbox: false })}
-        <div class="card-top">
-          <span class="pill pill-amber">概念图</span>
-          <span class="mono-line">${escapeHtml(c.name)}</span>
-        </div>
+        ${cardBodyHtml({
+          title: c.name,
+          subtitle: c.repoPath || c.name,
+          badge: `<span class="status-badge status-badge--warn">概念图</span>`,
+        })}
       `;
       wireCardThumbEvents(card);
       card.addEventListener('click', () => openLightbox(c.name, c.webUrl));
@@ -1408,10 +1491,11 @@ function renderGallery() {
       const shotItem = { ...s, assetType: s.assetType || 'screenshot', category: 'screenshots', thumbnailUrl: s.thumbnailUrl || s.webUrl };
       card.innerHTML = `
         ${buildCardThumbHtml(shotItem, { showCheckbox: false })}
-        <div class="card-top">
-          <span class="pill pill-info">PICO 截图</span>
-          <span class="mono-line">${escapeHtml(s.name)}</span>
-        </div>
+        ${cardBodyHtml({
+          title: s.name,
+          subtitle: s.repoPath || s.name,
+          badge: `<span class="status-badge status-badge--info">截图</span>`,
+        })}
       `;
       wireCardThumbEvents(card);
       card.addEventListener('click', () => openLightbox(s.name, s.webUrl));
@@ -1429,20 +1513,38 @@ function openLightbox(title, src) {
   el.lightboxModal.classList.add('open');
 }
 
+function readableNodeName(node, index) {
+  const raw = String(node?.name ?? '').trim();
+  if (raw) return raw;
+  return node?.isMesh ? `mesh_${index}` : '(unnamed node)';
+}
+
 function renderNodeTree() {
   const q = state.nodeSearch.trim().toLowerCase();
-  const nodes = (state.treeNodes || []).filter((n) => !q || n.name.toLowerCase().includes(q));
+  const all = state.treeNodes || [];
+  const nodes = all
+    .map((n, i) => ({ node: n, label: readableNodeName(n, i) }))
+    .filter(({ label }) => !q || label.toLowerCase().includes(q));
   el.nodeTreeList.innerHTML = '';
   if (!nodes.length) {
     el.nodeTreeList.innerHTML = `<div class="card-sub">暂无节点</div>`;
     return;
   }
-  nodes.slice(0, 150).forEach((n) => {
+  nodes.slice(0, 150).forEach(({ node: n, label }) => {
     const btn = document.createElement('button');
-    btn.className = `node-item ${viewer?.selectedNodeUuid === n.uuid ? 'active' : ''}`;
-    btn.style.paddingLeft = `${6 + Math.min(n.depth, 5) * 10}px`;
-    btn.textContent = `${n.isMesh ? '◆' : '▸'} ${n.name}${n.tris ? ` (${n.tris})` : ''}`;
-    btn.title = n.name;
+    btn.className = `node-item ${n.isMesh ? 'is-mesh' : ''} ${viewer?.selectedNodeUuid === n.uuid ? 'active' : ''}`;
+    btn.style.paddingLeft = `${6 + Math.min(n.depth || 0, 6) * 10}px`;
+    btn.title = label;
+    const nameEl = document.createElement('span');
+    nameEl.className = 'node-name';
+    nameEl.textContent = label;
+    btn.appendChild(nameEl);
+    if (n.tris) {
+      const trisEl = document.createElement('span');
+      trisEl.className = 'node-tris';
+      trisEl.textContent = String(n.tris);
+      btn.appendChild(trisEl);
+    }
     btn.addEventListener('click', () => {
       viewer?.selectNode(viewer?.selectedNodeUuid === n.uuid ? null : n.uuid);
     });
@@ -1629,6 +1731,7 @@ function renderDrawer() {
       selectedItem,
       rawSizeMeters,
       pendingPlacement: state.scenePendingPlacement,
+      exportingGlb: state.exportingGlb,
       apiClient,
       onSelectScene: async (sceneId) => {
         if (!state.scenesDoc) return;
@@ -1759,18 +1862,29 @@ function renderDrawer() {
         }
       },
       onExportGlb: async () => {
+        if (state.exportingGlb) return;
+        state.exportingGlb = true;
         state.sceneHotPushStatus = 'Three.js 导出 GLB 中…';
         renderDrawer();
         try {
           const res = await apiClient.exportGlb();
           const names = (res.files || []).map((f) => `${f.name} (${f.sizeKb} KB)`).join(', ');
-          state.sceneHotPushStatus = `导出完成: ${names}`;
+          state.sceneHotPushStatus = `导出完成: ${names || '0 files'}`;
           notify('GLB 导出完成', false);
+          try {
+            state.catalog = await apiClient.loadCatalog();
+            renderRail();
+            renderGallery();
+          } catch (_) {
+            // 导出成功后即使目录刷新暂时失败，也保留导出完成状态
+          }
         } catch (err) {
           state.sceneHotPushStatus = `导出失败: ${err.message}`;
-          notify('GLB 导出失败', true);
+          notify(`GLB 导出失败: ${err.message}`, true);
+        } finally {
+          state.exportingGlb = false;
+          renderDrawer();
         }
-        renderDrawer();
       },
       onHotPushScene: async () => {
         const cur = getActiveScene();
@@ -1907,21 +2021,36 @@ function renderDrawer() {
   // 1. XR Compliance Card
   const compCard = document.createElement('div');
   compCard.className = 'panel-card';
-  const ovCls = comp.overall === 'pass' ? 'pill-pass' : comp.overall === 'warn' ? 'pill-warn' : 'pill-fail';
+  const ovCls = comp.overall === 'pass' ? 'status-badge--pass' : comp.overall === 'warn' ? 'status-badge--warn' : 'status-badge--fail';
+  const insp = m.inspect || {};
+  const sizeMetric = insp.fileSizeMB != null ? `${Number(insp.fileSizeMB).toFixed(2)} MB` : '—';
+  const trisMetric = insp.trianglesCount ? Math.round(insp.trianglesCount).toLocaleString() : '—';
+  const boundsMetric = insp.sizeMeters && insp.sizeMeters.length
+    ? `${insp.sizeMeters.map((v) => Number(v).toFixed(2)).join('×')} m`
+    : '—';
+  const stageMetric = getStageSpec(meta.pipelineStage || 'inbox').label;
   compCard.innerHTML = `
     <div class="panel-card-title">
       <span>XR 空间规范体检</span>
-      <span class="pill ${ovCls}">${comp.overall.toUpperCase()}</span>
+      <span class="status-badge ${ovCls}">${comp.overall.toUpperCase()}</span>
     </div>
-    ${comp.checks.map((c) => `
-      <div class="audit-row">
-        <div>
-          <div style="font-weight:600;color:#e6f2fa;">${escapeHtml(c.label)}</div>
-          <div class="card-sub">${escapeHtml(c.detail)}</div>
+    <div class="metric-strip">
+      <div class="metric-cell"><span class="metric-label">Size</span><span class="metric-value">${escapeHtml(sizeMetric)}</span></div>
+      <div class="metric-cell"><span class="metric-label">Tris</span><span class="metric-value">${escapeHtml(trisMetric)}</span></div>
+      <div class="metric-cell"><span class="metric-label">Bounds</span><span class="metric-value">${escapeHtml(boundsMetric)}</span></div>
+      <div class="metric-cell"><span class="metric-label">Pipeline</span><span class="metric-value">${escapeHtml(stageMetric)}</span></div>
+    </div>
+    <div>
+      ${comp.checks.map((c) => `
+        <div class="audit-row">
+          <div>
+            <div style="font-weight:600;color:var(--text);">${escapeHtml(c.label)}</div>
+            <div class="card-sub">${escapeHtml(c.detail)}</div>
+          </div>
+          <span class="status-badge ${c.status === 'pass' ? 'status-badge--pass' : c.status === 'warn' ? 'status-badge--warn' : 'status-badge--fail'}">${escapeHtml(c.value)}</span>
         </div>
-        <span class="pill pill-${c.status}">${escapeHtml(c.value)}</span>
-      </div>
-    `).join('')}
+      `).join('')}
+    </div>
   `;
   body.appendChild(compCard);
 
@@ -2063,10 +2192,15 @@ function renderDrawer() {
   // Lineage Relations Card
   if (Array.isArray(m.relations) && m.relations.length) {
     const relCard = document.createElement('div');
-    relCard.className = 'drawer-card';
-    relCard.innerHTML = `<h4>血缘关系 (${m.relations.length})</h4><div class="lineage-list">${m.relations
-      .map((r) => `<div class="lineage-chip"><span>${escapeHtml(r.label)}</span><span class="pill">${escapeHtml(r.type)}</span></div>`)
-      .join('')}</div>`;
+    relCard.className = 'panel-card';
+    relCard.innerHTML = `
+      <div class="panel-card-title">
+        <span>血缘关系</span>
+        <span class="mono-line">${m.relations.length}</span>
+      </div>
+      <div class="lineage-list">${m.relations
+        .map((r) => `<div class="lineage-chip"><span>${escapeHtml(r.label)}</span><span class="status-badge">${escapeHtml(r.type)}</span></div>`)
+        .join('')}</div>`;
     body.appendChild(relCard);
   }
 }
@@ -2456,7 +2590,7 @@ function renderSceneOverlay() {
     vps.forEach((vp) => {
       const btn = document.createElement('button');
       btn.className = 'node-item';
-      btn.textContent = `${vp.mode === 'fps' ? '🚶' : '🌐'} ${vp.name}`;
+      btn.innerHTML = `${uiIcon(vp.mode === 'fps' ? 'monitor' : 'layers')}<span class="node-name">${escapeHtml(vp.name)}</span>`;
       btn.addEventListener('click', () => ensureSceneBuilder().flyToViewpoint(vp));
       body.appendChild(btn);
     });
@@ -2471,7 +2605,7 @@ function renderSceneOverlay() {
   items.forEach((it) => {
     const btn = document.createElement('button');
     btn.className = `node-item ${state.sceneSelectedUid === it.uid ? 'active' : ''}`;
-    btn.textContent = `${it.kind === 'model' ? '◆' : '▢'} ${it.label}${it.visible === false ? ' (隐)' : ''}`;
+    btn.innerHTML = `${uiIcon(it.kind === 'model' ? 'cube' : 'blocks')}<span class="node-name">${escapeHtml(it.label)}${it.visible === false ? ' (隐)' : ''}</span>`;
     btn.addEventListener('click', () => {
       const sb = ensureSceneBuilder();
       sb.selectInstance(state.sceneSelectedUid === it.uid ? null : it.uid);
@@ -2602,6 +2736,28 @@ function bindGlobalControls() {
     const next = !ensureViewer().isolateSelected;
     ensureViewer().setIsolateSelected(next);
     isoBtn.classList.toggle('btn-primary', next);
+  });
+
+  const nodeTreeOverlay = document.querySelector('#viewer-canvas-host .node-tree-overlay');
+  const nodeTreeBtn = document.getElementById('btn-toggle-node-tree');
+  const setNodeTreeOpen = (open) => {
+    state.nodeTreeOpen = open;
+    nodeTreeOverlay?.classList.toggle('open', open);
+    nodeTreeBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  setNodeTreeOpen(state.nodeTreeOpen);
+  nodeTreeBtn?.addEventListener('click', () => setNodeTreeOpen(!state.nodeTreeOpen));
+  document.getElementById('btn-close-node-tree')?.addEventListener('click', () => setNodeTreeOpen(false));
+
+  const workspaceEl = document.querySelector('.workspace');
+  const drawerToggleBtn = document.getElementById('btn-toggle-drawer');
+  drawerToggleBtn?.addEventListener('click', () => {
+    const collapsed = workspaceEl.classList.toggle('drawer-collapsed');
+    drawerToggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    requestAnimationFrame(() => {
+      viewer?.resize();
+      sceneBuilder?.resize();
+    });
   });
 
   document.getElementById('btn-viewer-snap').addEventListener('click', async () => {

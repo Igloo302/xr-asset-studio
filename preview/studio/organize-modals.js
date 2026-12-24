@@ -60,13 +60,13 @@ export function openOrganizeImpactModal(modalEl, impacts, { onConfirmApply, onUs
   const rowsHtml = impacts
     .map((imp) => {
       const lockHtml = imp.kotlinLocked
-        ? `<div class="impact-lock-warn">🔒 被 Kotlin 硬编码引用（${(imp.kotlinRefs || []).length} 处）：${(imp.kotlinRefs || [])
+        ? `<div class="impact-lock-warn">被 Kotlin 硬编码引用（${(imp.kotlinRefs || []).length} 处）：${(imp.kotlinRefs || [])
             .slice(0, 3)
             .map((r) => `<code>${escapeHtml(r.file)}:${Number(r.line)}</code>`)
             .join(', ')}</div>`
         : imp.canApplyDiskMove
-        ? `<div class="impact-ok">✅ 可安全移动/重命名至 <code>${escapeHtml(imp.proposedRepoPath)}</code></div>`
-        : `<div class="impact-warn">⚠️ 非 <code>preview/assets/</code> 路径，仅建议写入 <code>canonicalName</code></div>`;
+        ? `<div class="impact-ok">可安全移动/重命名至 <code>${escapeHtml(imp.proposedRepoPath)}</code></div>`
+        : `<div class="impact-warn">非 <code>preview/assets/</code> 路径，仅建议写入 <code>canonicalName</code></div>`;
 
       const syncRefs = [
         ...(imp.sceneRefs || []).map((s) => `Scene: ${s.sceneName || s.sceneId}`),
@@ -95,7 +95,7 @@ export function openOrganizeImpactModal(modalEl, impacts, { onConfirmApply, onUs
       <div class="studio-modal-card">
         <div class="studio-modal-header">
           <h3>规范重命名与物理归档 · 影响面预检</h3>
-          <button class="btn-icon" data-action="close">✕</button>
+          <button class="btn-icon" data-action="close" aria-label="关闭"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         </div>
         <div class="studio-modal-body">${rowsHtml}</div>
         <div class="studio-modal-footer">
@@ -155,7 +155,7 @@ export function openCollectionsModal(modalEl, collections, { onSave, onClose }) 
         <div class="studio-modal-card">
           <div class="studio-modal-header">
             <h3>管理虚拟集合 (Collections)</h3>
-            <button class="btn-icon" data-action="close">✕</button>
+            <button class="btn-icon" data-action="close" aria-label="关闭"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           </div>
           <div class="studio-modal-body">
             <div class="col-edit-list">${listHtml || '<div class="muted">暂无虚拟集合</div>'}</div>
