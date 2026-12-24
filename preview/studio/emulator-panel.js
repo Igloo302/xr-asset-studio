@@ -12,34 +12,34 @@ export function createEmulatorPanel({ apiClient, getActiveBundle, onCapture, onN
   root.className = 'emu-panel';
   root.innerHTML = `
     <section class="panel-card">
-      <div class="panel-card-title"><span>设备连接与部署</span></div>
+      <div class="panel-card-title"><span>设备连接与安装 (ADB)</span></div>
       <p class="card-sub">
-        控制本机 PICO 模拟器：一键 Debug 部署、空间实拍、日志配方回读与摆件热推送（Debug-only）。
+        管理本机 PICO 模拟器：检测 ADB 状态、启动模拟器并安装 Debug 安装包。
       </p>
       <div id="emu-readonly-hint" class="banner-ro">
-        静态只读模式无法连接模拟器，请运行 <code>python3 tools/asset_studio_server.py</code>。
+        当前为只读预览模式，无法连接模拟器；请运行 <code>python3 tools/asset_studio_server.py</code>。
       </div>
       <label class="field-label">
         <span>设备序列号</span>
         <input id="emu-serial-input" class="input mono-line" value="${DEFAULT_DEVICE}" />
       </label>
       <div class="emu-actions">
-        <button id="emu-btn-status" class="btn btn-sm">刷新状态</button>
+        <button id="emu-btn-status" class="btn btn-sm">检测连接</button>
         <button id="emu-btn-start" class="btn btn-sm">启动模拟器</button>
-        <button id="emu-btn-deploy" class="btn btn-sm btn-primary">一键部署 Debug</button>
+        <button id="emu-btn-deploy" class="btn btn-sm btn-primary">安装 Debug 包</button>
       </div>
       <div id="emu-status-line" class="emu-status-line">尚未检测</div>
       <pre id="emu-deploy-log" class="emu-log"></pre>
     </section>
     <section class="panel-card">
-      <div class="panel-card-title"><span>空间实拍、配方与热推</span></div>
+      <div class="panel-card-title"><span>真机调试与热更 (Live Preview)</span></div>
       <div class="emu-actions">
-        <button id="emu-btn-capture" class="btn btn-sm btn-primary">空间实拍</button>
-        <button id="emu-btn-logs" class="btn btn-sm">拉取日志 / 配方</button>
-        <button id="emu-btn-hotpush" class="btn btn-sm">热推送当前摆件</button>
+        <button id="emu-btn-capture" class="btn btn-sm btn-primary">截取头显画面</button>
+        <button id="emu-btn-hotpush" class="btn btn-sm">热更当前资产</button>
+        <button id="emu-btn-logs" class="btn btn-sm">读取渲染参数</button>
       </div>
       <div class="button-row">
-        <button id="emu-btn-copy-recipes" class="btn btn-sm" type="button" disabled>复制 JSON</button>
+        <button id="emu-btn-copy-recipes" class="btn btn-sm" type="button" disabled>复制参数 JSON</button>
       </div>
       <pre id="emu-recipes" class="emu-log"></pre>
     </section>
@@ -165,7 +165,7 @@ export function createEmulatorPanel({ apiClient, getActiveBundle, onCapture, onN
   root.querySelector('#emu-btn-hotpush').addEventListener('click', async () => {
     const bundle = getActiveBundle?.();
     if (!bundle?.bundleDir) {
-      onNotify?.('请先在画廊选中带摆件包的模型');
+      onNotify?.('请先在资产库选中包含 XR 资产包的模型');
       return;
     }
     try {
@@ -199,17 +199,20 @@ export function ensureEmuPill() {
   if (pill) return pill;
   const host = document.querySelector('.topbar-right');
   if (!host) return null;
-  pill = document.createElement('span');
+  pill = document.createElement('button');
+  pill.type = 'button';
   pill.id = 'emu-pill';
-  pill.className = 'pill pill-info';
-  pill.textContent = 'PICO · 未检测';
+  pill.className = 'pill pill-info emu-pill-btn';
+  pill.textContent = 'PICO 未检测';
+  pill.title = '点击打开真机调试面板';
   host.insertBefore(pill, host.firstChild);
   return pill;
 }
 
-export function setEmuPillLabel(text, tone = 'info') {
+export function setEmuPillLabel(text, tone = 'info', title = '') {
   const pill = ensureEmuPill();
   if (!pill) return;
   pill.textContent = text;
-  pill.className = `pill pill-${tone}`;
+  pill.className = `pill pill-${tone} emu-pill-btn`;
+  if (title) pill.title = title;
 }

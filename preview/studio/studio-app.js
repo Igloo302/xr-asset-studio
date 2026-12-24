@@ -81,6 +81,10 @@ const state = {
   sceneHotPushStatus: '',
   filtersOpen: null,
   nodeTreeOpen: false,
+  viewerRailTab: 'models', // 'models' | 'tree'
+  viewerModelFilter: '',
+  viewerLoadedModelId: null,
+  metaExtraOpen: false,
   exportingGlb: false,
 };
 
@@ -97,6 +101,16 @@ const el = {
   hotToast: document.getElementById('hot-toast'),
   searchInput: document.getElementById('search-input'),
   railNav: document.getElementById('rail-nav'),
+  railGalleryPane: document.getElementById('rail-gallery-pane'),
+  railViewerPane: document.getElementById('rail-viewer-pane'),
+  railScenePane: document.getElementById('rail-scene-pane'),
+  viewerActiveModelBar: document.getElementById('viewer-active-model-bar'),
+  viewerModelFilter: document.getElementById('viewer-model-filter'),
+  viewerModelList: document.getElementById('viewer-model-list'),
+  railVwTabModels: document.getElementById('rail-vw-tab-models'),
+  railVwTabTree: document.getElementById('rail-vw-tab-tree'),
+  railViewerModels: document.getElementById('rail-viewer-models'),
+  railViewerTree: document.getElementById('rail-viewer-tree'),
   galleryView: document.getElementById('gallery-view'),
   viewerStage: document.getElementById('viewer-stage'),
   canvasHost: document.getElementById('viewer-canvas-host'),
@@ -384,8 +398,35 @@ function updateThumbProgressUi() {
   if (state.thumbProgress) {
     btn.textContent = `${state.thumbProgress} (点击取消)`;
   } else {
-    btn.textContent = '缩略图';
+    btn.textContent = '补全缩略图';
   }
+}
+
+function formatTrisShort(n) {
+  const val = Number(n) || 0;
+  if (!val) return '— 面';
+  if (val >= 1000) {
+    const k = val / 1000;
+    return `${k >= 10 ? Math.round(k) : k.toFixed(1)}k 面`;
+  }
+  return `${Math.round(val)} 面`;
+}
+
+function summarizeComplianceBadge(comp) {
+  if (!comp) return { text: '未检测', cls: '' };
+  if (comp.overall === 'pass') return { text: '预算合格', cls: 'status-badge--pass' };
+  const checks = comp.checks || [];
+  if (comp.overall === 'fail') {
+    if (checks.some((c) => c.key === 'texture' && c.status === 'fail')) return { text: '含 WebP 贴图', cls: 'status-badge--fail' };
+    if (checks.some((c) => c.key === 'tris' && c.status === 'fail')) return { text: '超面数预算', cls: 'status-badge--fail' };
+    if (checks.some((c) => c.key === 'size' && c.status === 'fail')) return { text: '超体积预算', cls: 'status-badge--fail' };
+    return { text: '超出预算', cls: 'status-badge--fail' };
+  }
+  if (checks.some((c) => c.key === 'tris' && c.status === 'warn')) return { text: '面数偏高', cls: 'status-badge--warn' };
+  if (checks.some((c) => c.key === 'size' && c.status === 'warn')) return { text: '体积偏大', cls: 'status-badge--warn' };
+  if (checks.some((c) => c.key === 'pivot' && c.status === 'warn')) return { text: 'Pivot 偏移', cls: 'status-badge--warn' };
+  if (checks.some((c) => c.key === 'scale' && c.status === 'warn')) return { text: '需按框缩放', cls: 'status-badge--warn' };
+  return { text: '有告警', cls: 'status-badge--warn' };
 }
 
 function ensureViewer() {
@@ -439,11 +480,13 @@ function ensureViewer() {
 function renderConnectionUi() {
   if (apiClient.isWritable()) {
     el.connPill.className = 'pill pill-rw';
-    el.connPill.textContent = '● Studio RW (127.0.0.1)';
+    el.connPill.textContent = '本地读写';
+    el.connPill.title = '已连接本地 Studio 服务 (127.0.0.1)，修改可直接写入仓库';
     el.roBanner.classList.remove('visible');
   } else {
     el.connPill.className = 'pill pill-ro';
-    el.connPill.textContent = '● 静态只读 Fallback';
+    el.connPill.textContent = '只读预览';
+    el.connPill.title = '当前读取静态 preview/catalog.json，可浏览与复制代码，不支持写入磁盘';
     el.roBanner.classList.add('visible');
   }
   el.branchLabel.textContent = `${state.catalog?.repoName || 'ObjectionXR'} · ${state.catalog?.branch || apiClient.branch}`;
@@ -451,31 +494,34 @@ function renderConnectionUi() {
 
 function renderRail() {
   const c = state.catalog?.counts || {};
+  const totalCount =
+    (c.models || 0) +
+    (c.bundles || 0) +
+    (c.prototypes || 0) +
+    (c.generators || 0) +
+    (c.concepts || 0) +
+    (c.screenshots || 0) +
+    (c.resources || 0);
   const items = [
-    { id: 'all', label: '全部资产总览', icon: 'layers', count: (c.models || 0) + (c.bundles || 0) + (c.prototypes || 0) },
-    { id: 'bundles', label: 'App XR 摆件包', icon: 'package', count: c.bundles || 0 },
-    { id: 'models', label: 'GLB 3D 模型', icon: 'cube', count: c.models || 0 },
-    { id: 'modular_kit', label: '模块化拆分件', icon: 'blocks', count: c.modularKit || 0 },
-    { id: 'prototypes', label: 'WebGL 实验原型', icon: 'monitor', count: c.prototypes || 0 },
-    { id: 'generators', label: 'Python 生成脚本', icon: 'code', count: c.generators || 0 },
-    { id: 'concepts', label: '概念图与渲染截图', icon: 'image', count: (c.concepts || 0) + (c.screenshots || 0) },
-    { id: 'inbox', label: 'Agent 任务收件箱', icon: 'inbox', count: c.inboxPending || 0 },
+    { id: 'all', label: '全部资产', icon: 'layers', count: totalCount },
+    { id: 'bundles', label: 'XR 资产包', icon: 'package', count: c.bundles || 0 },
+    { id: 'models', label: '3D 模型 (.glb)', icon: 'cube', count: c.models || 0 },
+    { id: 'modular_kit', label: '模块件 (Kit)', icon: 'blocks', count: c.modularKit || 0 },
+    { id: 'prototypes', label: 'WebGL 原型', icon: 'monitor', count: c.prototypes || 0 },
+    { id: 'generators', label: '程序化脚本', icon: 'code', count: c.generators || 0 },
+    { id: 'concepts', label: '参考图与截图', icon: 'image', count: (c.concepts || 0) + (c.screenshots || 0) },
   ];
 
   el.railNav.innerHTML = `<div class="rail-group-title">资产库</div>`;
   items.forEach((it) => {
     const btn = document.createElement('button');
-    btn.className = `rail-item ${state.category === it.id ? 'active' : ''}`;
+    const isEmpty = it.id !== 'all' && !it.count;
+    btn.className = `rail-item ${state.category === it.id && !state.smartFolder && state.filterCollection === 'all' ? 'active' : ''} ${isEmpty ? 'is-empty' : ''}`;
     btn.innerHTML = `${uiIcon(it.icon)}<span class="rail-item-label">${it.label}</span><span class="rail-count">${it.count}</span>`;
     btn.addEventListener('click', () => {
       state.category = it.id;
       state.smartFolder = null;
       state.filterCollection = 'all';
-      if (it.id === 'inbox') {
-        state.drawerTab = 'agent';
-        renderDrawerTabs();
-        renderDrawer();
-      }
       setCenterMode('gallery');
       renderRail();
       renderGallery();
@@ -483,22 +529,23 @@ function renderRail() {
     el.railNav.appendChild(btn);
   });
 
-  // Smart Folders
+  // Quick Views (Smart Folders)
   const smartFolders = [
-    { id: 'unorganized', label: '待整理', icon: 'download', count: c.unorganized || 0 },
-    { id: 'naming_warn', label: '命名待规范', icon: 'tag', count: c.namingWarn || 0 },
-    { id: 'xr_issues', label: 'XR 预算告警', icon: 'activity', count: c.xrIssues || 0 },
-    { id: 'orphans', label: '孤立未引用', icon: 'unlink', count: c.orphans || 0 },
-    { id: 'top_rated', label: '4★+ 精选', icon: 'star', count: '' },
+    { id: 'xr_issues', label: '预算告警', icon: 'activity', count: c.xrIssues || 0 },
+    { id: 'naming_warn', label: '命名待修', icon: 'tag', count: c.namingWarn || 0 },
+    { id: 'orphans', label: '未被引用', icon: 'unlink', count: c.orphans || 0 },
+    { id: 'unorganized', label: '未归类', icon: 'download', count: c.unorganized || 0 },
+    { id: 'top_rated', label: '高分精选', icon: 'star', count: '' },
   ];
   const sfTitle = document.createElement('div');
   sfTitle.className = 'rail-section-title';
-  sfTitle.innerHTML = '<span>智能视图</span>';
+  sfTitle.innerHTML = '<span>快捷视图</span>';
   el.railNav.appendChild(sfTitle);
 
   smartFolders.forEach((sf) => {
     const btn = document.createElement('button');
-    btn.className = `rail-item ${state.smartFolder === sf.id ? 'active' : ''}`;
+    const isEmpty = sf.count === 0;
+    btn.className = `rail-item ${state.smartFolder === sf.id ? 'active' : ''} ${isEmpty ? 'is-empty' : ''}`;
     btn.innerHTML = `${uiIcon(sf.icon)}<span class="rail-item-label">${sf.label}</span>${sf.count !== '' ? `<span class="rail-count">${sf.count}</span>` : ''}`;
     btn.addEventListener('click', () => {
       state.smartFolder = state.smartFolder === sf.id ? null : sf.id;
@@ -511,17 +558,17 @@ function renderRail() {
     el.railNav.appendChild(btn);
   });
 
-  // Virtual Collections
+  // Asset Collections
   const cols = state.catalog?.collections || [];
   const colTitle = document.createElement('div');
   colTitle.className = 'rail-section-title';
-  colTitle.innerHTML = `<span>虚拟集合</span>${apiClient.isWritable() ? '<button class="rail-mini-btn" id="btn-manage-cols">管理</button>' : ''}`;
+  colTitle.innerHTML = `<span>资产合集</span>${apiClient.isWritable() ? '<button class="rail-mini-btn" id="btn-manage-cols">管理</button>' : ''}`;
   el.railNav.appendChild(colTitle);
 
   if (!cols.length) {
     const hint = document.createElement('div');
     hint.className = 'rail-empty';
-    hint.textContent = '暂无虚拟集合';
+    hint.textContent = '暂无资产合集';
     el.railNav.appendChild(hint);
   }
 
@@ -545,14 +592,84 @@ function renderRail() {
       onSave: async (updatedCols) => {
         try {
           await apiClient.saveCollections(updatedCols);
-          notify('虚拟集合已保存');
+          notify('资产合集已保存');
           await reloadAll();
         } catch (err) {
-          notify(`保存集合失败: ${err.message}`);
+          notify(`保存合集失败: ${err.message}`);
         }
       },
     });
   });
+}
+
+function renderViewerRail() {
+  const isTree = state.viewerRailTab === 'tree';
+  state.nodeTreeOpen = isTree;
+  el.railVwTabModels?.classList.toggle('active', !isTree);
+  el.railVwTabModels?.setAttribute('aria-selected', isTree ? 'false' : 'true');
+  el.railVwTabTree?.classList.toggle('active', isTree);
+  el.railVwTabTree?.setAttribute('aria-selected', isTree ? 'true' : 'false');
+  el.railViewerModels?.classList.toggle('active', !isTree);
+  el.railViewerTree?.classList.toggle('active', isTree);
+
+  const nodeTreeBtn = document.getElementById('btn-toggle-node-tree');
+  nodeTreeBtn?.setAttribute('aria-expanded', isTree ? 'true' : 'false');
+  nodeTreeBtn?.classList.toggle('btn-primary', isTree);
+
+  if (el.viewerActiveModelBar) {
+    const m = state.activeModel;
+    if (m) {
+      const insp = m.inspect || {};
+      const sizeStr = insp.fileSizeMB != null ? `${Number(insp.fileSizeMB).toFixed(2)} MB` : '—';
+      const trisStr = formatTrisShort(state.liveStats?.trianglesCount || insp.trianglesCount);
+      el.viewerActiveModelBar.innerHTML = `
+        <div class="rail-active-name" title="${escapeHtml(m.meta?.displayName || m.name)}">${escapeHtml(m.meta?.displayName || m.name)}</div>
+        <div class="rail-active-meta mono-line">${escapeHtml(sizeStr)} · ${escapeHtml(trisStr)}</div>
+      `;
+    } else {
+      el.viewerActiveModelBar.innerHTML = `
+        <div class="rail-active-name">未选中模型</div>
+        <div class="rail-active-meta mono-line">从资产库选择 .glb 预览</div>
+      `;
+    }
+  }
+
+  if (!el.viewerModelList) return;
+  const q = state.viewerModelFilter.trim().toLowerCase();
+  const models = (state.catalog?.models || []).filter((m) => {
+    if (!q) return true;
+    return `${m.name} ${m.meta?.displayName || ''} ${m.id}`.toLowerCase().includes(q);
+  });
+  el.viewerModelList.innerHTML = '';
+  if (!models.length) {
+    el.viewerModelList.innerHTML = `<div class="rail-empty">无匹配模型</div>`;
+    return;
+  }
+  models.forEach((m) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `rail-model-item ${state.activeModel?.id === m.id ? 'active' : ''}`;
+    const label = m.meta?.displayName || m.name;
+    const sub = `${m.inspect?.fileSizeMB != null ? Number(m.inspect.fileSizeMB).toFixed(1) + ' MB · ' : ''}${formatTrisShort(m.inspect?.trianglesCount)}`;
+    const thumbHtml = m.thumbnailUrl
+      ? `<img class="rail-model-thumb" src="${escapeHtml(thumbUrlWithVersion(m.thumbnailUrl))}" alt="" loading="lazy" />`
+      : `<span class="rail-model-thumb-fb">${escapeHtml((m.name || 'GL').slice(0, 2))}</span>`;
+    btn.innerHTML = `${thumbHtml}<span class="rail-model-text"><span class="rail-model-name">${escapeHtml(label)}</span><span class="rail-model-sub">${escapeHtml(sub)}</span></span>`;
+    btn.addEventListener('click', () => selectModel(m, true));
+    el.viewerModelList.appendChild(btn);
+  });
+}
+
+function loadActiveModelIntoViewer(force = false) {
+  const m = state.activeModel;
+  if (!m?.webUrl) return;
+  if (!force && state.viewerLoadedModelId === m.id) return;
+  const v = ensureViewer();
+  const preset = m.meta?.preferredPreset || 'golden';
+  v.applyPreset(preset);
+  syncPresetButtons(preset);
+  state.viewerLoadedModelId = m.id;
+  v.loadModel(m.webUrl, m.meta?.displayName || m.name);
 }
 
 function setCenterMode(mode) {
@@ -570,12 +687,23 @@ function setCenterMode(mode) {
   el.comparePane.classList.toggle('visible', mode === 'compare');
   el.sceneStage.classList.toggle('active', showScene);
 
+  el.railGalleryPane?.classList.toggle('active', !showViewer && !showScene);
+  el.railViewerPane?.classList.toggle('active', showViewer);
+  el.railScenePane?.classList.toggle('active', showScene);
+
   if (showViewer) {
+    if (state.drawerTab === 'scene') {
+      state.drawerTab = 'inspect';
+      renderDrawerTabs();
+    }
     const v = ensureViewer();
+    loadActiveModelIntoViewer();
+    renderViewerRail();
+    renderNodeTree();
+    renderDrawer();
     requestAnimationFrame(() => v.resize());
     if (mode === 'compare') refreshCompareScreenshots();
-  }
-  if (showScene) {
+  } else if (showScene) {
     if (state.drawerTab !== 'scene') {
       state.drawerTab = 'scene';
       renderDrawerTabs();
@@ -587,6 +715,12 @@ function setCenterMode(mode) {
       loadActiveSceneIntoEngine();
     }
     renderSceneOverlay();
+    renderDrawer();
+  } else {
+    if (state.drawerTab === 'scene') {
+      state.drawerTab = 'inspect';
+      renderDrawerTabs();
+    }
     renderDrawer();
   }
 }
@@ -689,13 +823,10 @@ function selectModel(modelItem, openViewer = true) {
     : createDefaultDraftForModel(modelItem, state.compliance);
 
   if (openViewer) {
+    state.viewerLoadedModelId = null;
     setCenterMode(state.centerMode === 'compare' ? 'compare' : 'viewer');
-    const v = ensureViewer();
-    const preset = modelItem.meta?.preferredPreset || 'golden';
-    v.applyPreset(preset);
-    syncPresetButtons(preset);
-    v.loadModel(modelItem.webUrl, modelItem.meta?.displayName || modelItem.name);
   }
+  renderViewerRail();
   renderGallery();
   renderDrawer();
 }
@@ -1003,47 +1134,47 @@ function renderOrgToolbar(container) {
     <div class="org-toolbar-main">
       <div class="view-switcher">
         <button data-view="grid" class="${state.viewMode === 'grid' ? 'active' : ''}">网格</button>
-        <button data-view="table" class="${state.viewMode === 'table' ? 'active' : ''}">表格</button>
-        <button data-view="kanban" class="${state.viewMode === 'kanban' ? 'active' : ''}">看板</button>
+        <button data-view="table" class="${state.viewMode === 'table' ? 'active' : ''}">列表</button>
+        <button data-view="kanban" class="${state.viewMode === 'kanban' ? 'active' : ''}">阶段看板</button>
       </div>
       <select id="org-sort-by" class="org-select">
         <option value="name" ${state.sortBy === 'name' ? 'selected' : ''}>排序: 名称</option>
         <option value="completeness" ${state.sortBy === 'completeness' ? 'selected' : ''}>排序: 完整度</option>
-        <option value="rating" ${state.sortBy === 'rating' ? 'selected' : ''}>排序: 星级</option>
-        <option value="tris" ${state.sortBy === 'tris' ? 'selected' : ''}>排序: 面数</option>
-        <option value="size" ${state.sortBy === 'size' ? 'selected' : ''}>排序: 体积</option>
+        <option value="rating" ${state.sortBy === 'rating' ? 'selected' : ''}>排序: 评分</option>
+        <option value="tris" ${state.sortBy === 'tris' ? 'selected' : ''}>排序: 三角面数</option>
+        <option value="size" ${state.sortBy === 'size' ? 'selected' : ''}>排序: 文件体积</option>
       </select>
       <button class="btn btn-sm" id="org-filter-toggle" aria-expanded="${trayOpen ? 'true' : 'false'}">
         筛选${activeCount ? ` <span class="filter-count">${activeCount}</span>` : ''}
       </button>
       <div class="org-toolbar-actions">
-        <button class="btn btn-sm ${state.batchMode ? 'active' : ''}" id="org-batch-toggle">多选</button>
+        <button class="btn btn-sm ${state.batchMode ? 'active' : ''}" id="org-batch-toggle">批量编辑</button>
         <button class="btn btn-sm" id="org-gen-thumbs">
-          ${state.thumbProgress ? escapeHtml(state.thumbProgress) + ' (点击取消)' : '缩略图'}
+          ${state.thumbProgress ? escapeHtml(state.thumbProgress) + ' (点击取消)' : '补全缩略图'}
         </button>
-        <button class="btn btn-sm" id="org-export-json">导出审计</button>
+        <button class="btn btn-sm" id="org-export-json">导出清单</button>
       </div>
     </div>
     <div class="org-filter-tray" id="org-filter-tray" ${trayOpen ? '' : 'hidden'}>
-      <select id="org-filter-type" class="org-select"><option value="all" ${state.filterAssetType === 'all' ? 'selected' : ''}>全部类型</option>${typeOpts}</select>
-      <select id="org-filter-stage" class="org-select"><option value="all" ${state.filterStage === 'all' ? 'selected' : ''}>全部阶段</option>${stageOpts}</select>
-      <select id="org-filter-source" class="org-select"><option value="all" ${state.filterSource === 'all' ? 'selected' : ''}>全部来源</option>${srcOpts}</select>
+      <select id="org-filter-type" class="org-select"><option value="all" ${state.filterAssetType === 'all' ? 'selected' : ''}>资产类型</option>${typeOpts}</select>
+      <select id="org-filter-stage" class="org-select"><option value="all" ${state.filterStage === 'all' ? 'selected' : ''}>制作阶段</option>${stageOpts}</select>
+      <select id="org-filter-source" class="org-select"><option value="all" ${state.filterSource === 'all' ? 'selected' : ''}>制作管线</option>${srcOpts}</select>
       <select id="org-filter-naming" class="org-select">
-        <option value="all" ${state.filterNaming === 'all' ? 'selected' : ''}>命名状态</option>
+        <option value="all" ${state.filterNaming === 'all' ? 'selected' : ''}>命名规范</option>
         <option value="pass" ${state.filterNaming === 'pass' ? 'selected' : ''}>规范</option>
-        <option value="warn" ${state.filterNaming === 'warn' ? 'selected' : ''}>待规范</option>
+        <option value="warn" ${state.filterNaming === 'warn' ? 'selected' : ''}>待修</option>
       </select>
       <select id="org-filter-xr" class="org-select">
-        <option value="all" ${state.filterXr === 'all' ? 'selected' : ''}>XR 合规</option>
-        <option value="pass" ${state.filterXr === 'pass' ? 'selected' : ''}>PASS</option>
-        <option value="warn" ${state.filterXr === 'warn' ? 'selected' : ''}>WARN</option>
-        <option value="fail" ${state.filterXr === 'fail' ? 'selected' : ''}>FAIL</option>
+        <option value="all" ${state.filterXr === 'all' ? 'selected' : ''}>性能预算</option>
+        <option value="pass" ${state.filterXr === 'pass' ? 'selected' : ''}>合格</option>
+        <option value="warn" ${state.filterXr === 'warn' ? 'selected' : ''}>告警</option>
+        <option value="fail" ${state.filterXr === 'fail' ? 'selected' : ''}>超标</option>
       </select>
       <select id="org-filter-rating" class="org-select">
-        <option value="all" ${state.filterRating === 'all' ? 'selected' : ''}>星级筛选</option>
-        <option value="5" ${state.filterRating === '5' ? 'selected' : ''}>5★ 精选</option>
-        <option value="4" ${state.filterRating === '4' ? 'selected' : ''}>4★ 及以上</option>
-        <option value="3" ${state.filterRating === '3' ? 'selected' : ''}>3★ 及以上</option>
+        <option value="all" ${state.filterRating === 'all' ? 'selected' : ''}>评分筛选</option>
+        <option value="5" ${state.filterRating === '5' ? 'selected' : ''}>5 分精选</option>
+        <option value="4" ${state.filterRating === '4' ? 'selected' : ''}>4 分及以上</option>
+        <option value="3" ${state.filterRating === '3' ? 'selected' : ''}>3 分及以上</option>
       </select>
       <button class="btn btn-sm btn-ghost" id="org-filter-reset">重置筛选</button>
     </div>
@@ -1131,9 +1262,9 @@ function renderTableView(container, items) {
           <td>${escapeHtml(it.meta?.displayName || '-')}</td>
           <td><span class="pill" style="color:${typeSpec.color}">${typeSpec.short}</span></td>
           <td><span class="pill" style="color:${stageSpec.color}">${stageSpec.label}</span></td>
-          <td><span class="pill ${namingOk ? 'naming-badge-pass' : 'naming-badge-warn'}">${namingOk ? '规范' : '待规范'}</span></td>
+          <td><span class="pill ${namingOk ? 'naming-badge-pass' : 'naming-badge-warn'}">${namingOk ? '规范' : '待修'}</span></td>
           <td>${score}%</td>
-          <td>${'★'.repeat(it.meta?.rating || 0)}${'☆'.repeat(5 - (it.meta?.rating || 0))}</td>
+          <td>${it.meta?.rating ? `${Number(it.meta.rating)} 分` : '—'}</td>
         </tr>
       `;
     })
@@ -1141,7 +1272,7 @@ function renderTableView(container, items) {
   wrap.innerHTML = `
     <table class="gallery-table">
       <thead>
-        <tr><th>缩略图</th><th>文件名</th><th>展示名</th><th>类型</th><th>阶段</th><th>命名</th><th>完整度</th><th>星级</th></tr>
+        <tr><th>缩略图</th><th>文件名</th><th>展示名</th><th>类型</th><th>阶段</th><th>命名</th><th>完整度</th><th>评分</th></tr>
       </thead>
       <tbody>${rows || '<tr><td colspan="8" class="empty-state">无匹配资产</td></tr>'}</tbody>
     </table>
@@ -1175,8 +1306,8 @@ function renderKanbanView(container, items) {
       card.className = 'kanban-card';
       card.innerHTML = `
         ${buildCardThumbHtml(it, { showCheckbox: false, compact: true })}
-        <div style="font-size:12px;font-weight:600;margin-top:6px;">${escapeHtml(it.meta?.displayName || it.name || it.id)}</div>
-        <div style="font-size:11px;color:#94a3b8;margin-top:3px;">${escapeHtml(getTypeSpec(it.assetType).short)} · ${it.completeness?.score ?? 0}%</div>
+        <div class="kanban-card-title-inline">${escapeHtml(it.meta?.displayName || it.name || it.id)}</div>
+        <div class="kanban-card-meta-inline">${escapeHtml(getTypeSpec(it.assetType).short)} · ${it.completeness?.score ?? 0}%</div>
       `;
       wireCardThumbEvents(card);
       card.addEventListener('click', () => {
@@ -1277,11 +1408,11 @@ function renderGallery() {
     );
     if (bundles.length || cat === 'bundles') {
       const sec = document.createElement('section');
-      sec.innerHTML = `<div class="section-header"><h2 class="section-title">App XR 摆件包 (${bundles.length})</h2></div>`;
+      sec.innerHTML = `<div class="section-header"><h2 class="section-title">XR 资产包 (${bundles.length})</h2></div>`;
       const grid = document.createElement('div');
       grid.className = 'asset-grid';
       if (!bundles.length) {
-        grid.innerHTML = `<div class="empty-state">未匹配到 XR 摆件包</div>`;
+        grid.innerHTML = `<div class="empty-state">未匹配到 XR 资产包</div>`;
       }
       bundles.forEach((b) => {
         const card = document.createElement('article');
@@ -1296,9 +1427,9 @@ function renderGallery() {
             title: m.title || b.bundleDir,
             subtitle: m.subtitle || b.repoPath,
             badge: `<span class="status-badge ${m.accessLevel === 'LOCKED_PRO' ? 'status-badge--warn' : 'status-badge--pass'}">${escapeHtml(accessLabel)}</span>`,
-            metric: `${m.style || 'BUNDLE'} · ${behCount} 个积木`,
-            metricTitle: b.referencedModel ? `${m.style || 'BUNDLE'} · ${behCount} 个积木 · ${b.referencedModel}` : '',
-            action: `<button class="btn btn-sm" data-bundle-import>导入为场景</button><button class="btn btn-sm btn-primary" data-bundle-place>+ 放入场景</button>`,
+            metric: `${m.style || 'BUNDLE'} · ${behCount} 个组件`,
+            metricTitle: b.referencedModel ? `${m.style || 'BUNDLE'} · ${behCount} 个组件 · ${b.referencedModel}` : '',
+            action: `<button class="btn btn-sm" data-bundle-import>新建场景</button><button class="btn btn-sm btn-primary" data-bundle-place>放入场景</button>`,
           })}
         `;
         wireCardThumbEvents(card);
@@ -1328,11 +1459,11 @@ function renderGallery() {
     if (models.length || cat === 'models' || cat === 'modular_kit') {
       const sec = document.createElement('section');
       sec.style.marginTop = '20px';
-      sec.innerHTML = `<div class="section-header"><h2 class="section-title">GLB 3D 资产 (${models.length})</h2></div>`;
+      sec.innerHTML = `<div class="section-header"><h2 class="section-title">3D 模型 (${models.length})</h2></div>`;
       const grid = document.createElement('div');
       grid.className = 'asset-grid';
       if (!models.length) {
-        grid.innerHTML = `<div class="empty-state">${cat === 'modular_kit' ? '当前工作区暂无 preview/assets/*_kit/*.glb 模块件' : '未匹配到 GLB 模型'}</div>`;
+        grid.innerHTML = `<div class="empty-state">${cat === 'modular_kit' ? '当前工作区暂无模块件 (.glb)' : '未匹配到 3D 模型'}</div>`;
       }
       models.forEach((m) => {
         const ins = m.inspect || {};
@@ -1347,13 +1478,13 @@ function renderGallery() {
           sizeMeters: ins.sizeMeters || [0, 0, 0],
           isModularKit: m.bucket === 'modular_kit',
         });
-        const statusCls = comp.overall === 'pass' ? 'status-badge--pass' : comp.overall === 'warn' ? 'status-badge--warn' : 'status-badge--fail';
+        const badgeInfo = summarizeComplianceBadge(comp);
         const card = document.createElement('article');
         card.className = `asset-card ${state.activeModel?.id === m.id ? 'selected' : ''}`;
         const dims = ins.sizeMeters ? ins.sizeMeters.map((v) => Number(v).toFixed(2)).join('×') + 'm' : '待检视';
         const modelItem = { ...m, assetType: m.assetType || 'hero_prop', category: 'models' };
         const sizeText = ins.fileSizeMB != null ? `${Number(ins.fileSizeMB).toFixed(2)} MB` : '— MB';
-        const trisText = ins.trianglesCount ? `${Math.round(ins.trianglesCount).toLocaleString()} tris` : '— tris';
+        const trisText = formatTrisShort(ins.trianglesCount);
         const metricParts = [sizeText, trisText, dims];
         if (ins.hasUnlit) metricParts.push('Unlit');
         card.innerHTML = `
@@ -1361,10 +1492,10 @@ function renderGallery() {
           ${cardBodyHtml({
             title: m.meta?.displayName || m.name,
             subtitle: m.meta?.description || m.repoPath,
-            badge: `<span class="status-badge ${statusCls}">XR ${comp.overall.toUpperCase()}</span>`,
+            badge: `<span class="status-badge ${badgeInfo.cls}">${escapeHtml(badgeInfo.text)}</span>`,
             metric: metricParts.join(' · '),
-            metricTitle: `${m.repoPath || m.name} · ${m.location === 'in_app' ? '已接入 App' : '仅在 Preview'}`,
-            action: `<button class="btn btn-sm btn-ghost" data-send-scene title="把该素材放入大场景进行漫游搭建">+ 放入场景</button>`,
+            metricTitle: `${m.repoPath || m.name} · ${m.location === 'in_app' ? '已接入 App' : '仅在预览库'}`,
+            action: `<button class="btn btn-sm btn-ghost" data-send-scene title="放入场景编辑器">放入场景</button>`,
           })}
         `;
         wireCardThumbEvents(card);
@@ -1389,7 +1520,7 @@ function renderGallery() {
     if (protos.length || cat === 'prototypes') {
       const sec = document.createElement('section');
       sec.style.marginTop = '20px';
-      sec.innerHTML = `<div class="section-header"><h2 class="section-title">交互式 WebGL 原型与独立工具 (${protos.length})</h2></div>`;
+      sec.innerHTML = `<div class="section-header"><h2 class="section-title">WebGL 原型 (${protos.length})</h2></div>`;
       const grid = document.createElement('div');
       grid.className = 'asset-grid';
       protos.forEach((p) => {
@@ -1401,9 +1532,9 @@ function renderGallery() {
           ${cardBodyHtml({
             title: p.title,
             subtitle: p.name || p.repoPath,
-            badge: `<span class="status-badge status-badge--info">${p.isLegacyViewer ? '兼容检视器' : 'WebGL 原型'}</span>`,
+            badge: `<span class="status-badge status-badge--info">${p.isLegacyViewer ? '独立视口' : 'WebGL 原型'}</span>`,
             metric: p.repoPath || p.name,
-            action: `<button class="btn btn-sm" data-embed>内嵌</button><a class="btn btn-sm btn-primary" href="${escapeHtml(p.webUrl)}" target="_blank" rel="noopener">打开</a>`,
+            action: `<button class="btn btn-sm" data-embed>预览</button><a class="btn btn-sm btn-primary" href="${escapeHtml(p.webUrl)}" target="_blank" rel="noopener">新窗口</a>`,
           })}
         `;
         wireCardThumbEvents(card);
@@ -1429,7 +1560,7 @@ function renderGallery() {
     if (gens.length || cat === 'generators') {
       const sec = document.createElement('section');
       sec.style.marginTop = '20px';
-      sec.innerHTML = `<div class="section-header"><h2 class="section-title">Python 程序化资产脚本 (${gens.length})</h2></div>`;
+      sec.innerHTML = `<div class="section-header"><h2 class="section-title">程序化脚本 (${gens.length})</h2></div>`;
       const grid = document.createElement('div');
       grid.className = 'asset-grid';
       if (!gens.length) {
@@ -1464,7 +1595,7 @@ function renderGallery() {
     const shots = (state.catalog.screenshots || []).filter((s) => matchesQuery(`${s.name} ${s.repoPath}`));
     const sec = document.createElement('section');
     sec.style.marginTop = '20px';
-    sec.innerHTML = `<div class="section-header"><h2 class="section-title">2D 概念图 (${concepts.length}) &amp; PICO 渲染截图 (${shots.length})</h2></div>`;
+    sec.innerHTML = `<div class="section-header"><h2 class="section-title">参考图 (${concepts.length}) &amp; 实拍截图 (${shots.length})</h2></div>`;
     const grid = document.createElement('div');
     grid.className = 'asset-grid';
 
@@ -1477,7 +1608,7 @@ function renderGallery() {
         ${cardBodyHtml({
           title: c.name,
           subtitle: c.repoPath || c.name,
-          badge: `<span class="status-badge status-badge--warn">概念图</span>`,
+          badge: `<span class="status-badge status-badge--warn">参考图</span>`,
         })}
       `;
       wireCardThumbEvents(card);
@@ -1494,7 +1625,7 @@ function renderGallery() {
         ${cardBodyHtml({
           title: s.name,
           subtitle: s.repoPath || s.name,
-          badge: `<span class="status-badge status-badge--info">截图</span>`,
+          badge: `<span class="status-badge status-badge--info">实拍图</span>`,
         })}
       `;
       wireCardThumbEvents(card);
@@ -1553,8 +1684,18 @@ function renderNodeTree() {
 }
 
 function renderDrawerTabs() {
+  const pendingCount = state.inboxTasks.length
+    ? state.inboxTasks.filter((t) => t.status === 'pending').length
+    : (state.catalog?.counts?.inboxPending || 0);
   document.querySelectorAll('[data-drawer-tab]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.drawerTab === state.drawerTab);
+    const tabId = b.dataset.drawerTab;
+    b.classList.toggle('active', tabId === state.drawerTab);
+    if (tabId === 'agent') {
+      const baseLabel = 'AI 派单';
+      b.innerHTML = pendingCount > 0
+        ? `${baseLabel}<span class="drawer-tab-badge" title="${pendingCount} 个待处理任务">${pendingCount}</span>`
+        : baseLabel;
+    }
   });
 }
 
@@ -1562,7 +1703,7 @@ function renderDrawer() {
   const body = el.drawerBody;
   if (state.drawerTab === 'xr') {
     if (!state.xrDraft) {
-      body.innerHTML = `<div class="empty-state">请先从左侧/画廊选择任意 3D 模型或 XR 摆件包。</div>`;
+      body.innerHTML = `<div class="empty-state">请先从资产库选择任意 3D 模型或 XR 资产包。</div>`;
       return;
     }
     renderXrManifestPanel(body, {
@@ -1841,7 +1982,7 @@ function renderDrawer() {
           await saveScenesToServer();
           const res = await apiClient.sceneCompile(cur.id);
           state.sceneCompilePreview = res;
-          notify(`清单已编译：${res.manifest?.behaviors?.length || 0} 个积木`);
+          notify(`Manifest 已生成：${res.manifest?.behaviors?.length || 0} 个组件`);
           renderDrawer();
         } catch (err) {
           notify(`编译失败：${err.message}`, true);
@@ -2006,45 +2147,77 @@ function renderDrawer() {
     return;
   }
 
-  // Default tab: 'inspect' (Compliance + Metadata Editor)
+  // Default tab: 'inspect' (Header + Compliance + Metadata Editor)
   if (!state.activeModel) {
-    body.innerHTML = `<div class="empty-state">点击任意 <code>.glb</code> 模型或摆件包，查看 XR 合规体检、节点层级树与语义描述。</div>`;
+    body.innerHTML = `<div class="empty-state">点击任意 <code>.glb</code> 模型或 XR 资产包，即可查看属性、XR 规范检查与网格层级。</div>`;
     return;
   }
 
   const m = state.activeModel;
   const meta = m.meta || {};
   const comp = state.compliance;
+  const badgeInfo = summarizeComplianceBadge(comp);
 
   body.innerHTML = '';
 
-  // 1. XR Compliance Card
+  // 1. Selected Asset Header Card
+  const headerCard = document.createElement('div');
+  headerCard.className = 'panel-card asset-header-card';
+  headerCard.innerHTML = `
+    <div class="asset-header-top">
+      <div class="panel-card-title">
+        <h3 class="asset-header-name" title="${escapeHtml(meta.displayName || m.name)}">${escapeHtml(meta.displayName || m.name)}</h3>
+        <span class="status-badge ${badgeInfo.cls}">${escapeHtml(badgeInfo.text)}</span>
+      </div>
+      <div class="asset-header-path">${escapeHtml(m.repoPath || m.id)}</div>
+    </div>
+    <div class="quick-action-row">
+      ${state.centerMode === 'gallery' ? `<button id="insp-open-viewer" class="btn btn-sm btn-primary">在 3D 视口查看</button>` : ''}
+      <button id="insp-place-scene" class="btn btn-sm ${state.centerMode === 'gallery' ? '' : 'btn-primary'}" ${m.location === 'local_blob' ? 'disabled' : ''}>放入场景</button>
+      <button id="insp-send-agent" class="btn btn-sm">AI 派单</button>
+    </div>
+  `;
+  headerCard.querySelector('#insp-open-viewer')?.addEventListener('click', () => {
+    selectModel(m, true);
+  });
+  headerCard.querySelector('#insp-place-scene')?.addEventListener('click', async () => {
+    setCenterMode('scene');
+    await addModelToScene(m.id, true);
+  });
+  headerCard.querySelector('#insp-send-agent')?.addEventListener('click', () => {
+    state.drawerTab = 'agent';
+    renderDrawerTabs();
+    renderDrawer();
+  });
+  body.appendChild(headerCard);
+
+  // 2. XR Compliance Card
   const compCard = document.createElement('div');
   compCard.className = 'panel-card';
-  const ovCls = comp.overall === 'pass' ? 'status-badge--pass' : comp.overall === 'warn' ? 'status-badge--warn' : 'status-badge--fail';
   const insp = m.inspect || {};
   const sizeMetric = insp.fileSizeMB != null ? `${Number(insp.fileSizeMB).toFixed(2)} MB` : '—';
-  const trisMetric = insp.trianglesCount ? Math.round(insp.trianglesCount).toLocaleString() : '—';
+  const trisMetric = formatTrisShort(state.liveStats?.trianglesCount || insp.trianglesCount);
   const boundsMetric = insp.sizeMeters && insp.sizeMeters.length
     ? `${insp.sizeMeters.map((v) => Number(v).toFixed(2)).join('×')} m`
     : '—';
   const stageMetric = getStageSpec(meta.pipelineStage || 'inbox').label;
+  const passCount = comp.checks.filter((c) => c.status === 'pass').length;
   compCard.innerHTML = `
     <div class="panel-card-title">
-      <span>XR 空间规范体检</span>
-      <span class="status-badge ${ovCls}">${comp.overall.toUpperCase()}</span>
+      <span>XR 规范检查</span>
+      <span class="mono-line">${passCount}/${comp.checks.length} 项通过</span>
     </div>
     <div class="metric-strip">
-      <div class="metric-cell"><span class="metric-label">Size</span><span class="metric-value">${escapeHtml(sizeMetric)}</span></div>
-      <div class="metric-cell"><span class="metric-label">Tris</span><span class="metric-value">${escapeHtml(trisMetric)}</span></div>
-      <div class="metric-cell"><span class="metric-label">Bounds</span><span class="metric-value">${escapeHtml(boundsMetric)}</span></div>
-      <div class="metric-cell"><span class="metric-label">Pipeline</span><span class="metric-value">${escapeHtml(stageMetric)}</span></div>
+      <div class="metric-cell"><span class="metric-label">体积</span><span class="metric-value">${escapeHtml(sizeMetric)}</span></div>
+      <div class="metric-cell"><span class="metric-label">三角面</span><span class="metric-value">${escapeHtml(trisMetric)}</span></div>
+      <div class="metric-cell"><span class="metric-label">尺寸 (m)</span><span class="metric-value">${escapeHtml(boundsMetric)}</span></div>
+      <div class="metric-cell"><span class="metric-label">阶段</span><span class="metric-value">${escapeHtml(stageMetric)}</span></div>
     </div>
     <div>
       ${comp.checks.map((c) => `
         <div class="audit-row">
           <div>
-            <div style="font-weight:600;color:var(--text);">${escapeHtml(c.label)}</div>
+            <div class="audit-row-label">${escapeHtml(c.label)}</div>
             <div class="card-sub">${escapeHtml(c.detail)}</div>
           </div>
           <span class="status-badge ${c.status === 'pass' ? 'status-badge--pass' : c.status === 'warn' ? 'status-badge--warn' : 'status-badge--fail'}">${escapeHtml(c.value)}</span>
@@ -2054,86 +2227,98 @@ function renderDrawer() {
   `;
   body.appendChild(compCard);
 
-  // 2. Semantic Metadata & Lineage Card
+  // 3. Asset Properties (4 core fields + collapsible archive/collection/rename section)
   const metaCard = document.createElement('div');
   metaCard.className = 'panel-card';
   metaCard.innerHTML = `
     <div class="panel-card-title">
-      <span>资产描述与血缘档案</span>
+      <span>资产属性</span>
       <span class="mono-line">${escapeHtml(m.id)}</span>
     </div>
     <label class="field-label">
-      <span>中文名称 (displayName)</span>
+      <span>展示名称</span>
       <input id="meta-display-name" class="input" value="${escapeHtml(meta.displayName || m.stem)}" />
     </label>
     <label class="field-label">
-      <span>语义描述 (description)</span>
-      <textarea id="meta-desc" class="textarea">${escapeHtml(meta.description || '')}</textarea>
+      <span>说明备注</span>
+      <textarea id="meta-desc" class="textarea" placeholder="简要描述该资产的用途、外观特征或注意事项…">${escapeHtml(meta.description || '')}</textarea>
     </label>
-    <label class="field-label">
-      <span>风格标签 (逗号分隔)</span>
-      <input id="meta-tags" class="input" value="${escapeHtml((meta.styleTags || []).join(', '))}" />
-    </label>
-    <label class="field-label">
-      <span>来源脚本 (sourceScript)</span>
-      <input id="meta-script" class="input" value="${escapeHtml(meta.sourceScript || (m.inferredScripts || [])[0] || '')}" />
-    </label>
-    <label class="field-label">
-      <span>备注 / LookDev 建议</span>
-      <textarea id="meta-notes" class="textarea">${escapeHtml(meta.notes || '')}</textarea>
-    </label>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+    <div class="field-grid-2">
       <label class="field-label">
         <span>资产类型</span>
         <select id="meta-asset-type" class="input">
-          ${Object.entries(ASSET_TYPE_SPECS).map(([k, v]) => `<option value="${k}" ${(meta.assetType || m.assetType) === k ? 'selected' : ''}>${v.short}</option>`).join('')}
+          ${Object.entries(ASSET_TYPE_SPECS).map(([k, v]) => `<option value="${k}" ${(meta.assetType || m.assetType) === k ? 'selected' : ''}>${v.label}</option>`).join('')}
         </select>
       </label>
       <label class="field-label">
-        <span>管线阶段</span>
+        <span>制作阶段</span>
         <select id="meta-stage" class="input">
           ${PIPELINE_STAGES.map((s) => `<option value="${s.id}" ${(meta.pipelineStage || 'inbox') === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
         </select>
       </label>
-      <label class="field-label">
-        <span>来源管线</span>
-        <select id="meta-source-pipeline" class="input">
-          ${SOURCE_PIPELINES.map((s) => `<option value="${s.id}" ${(meta.sourcePipeline || 'unknown') === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
-        </select>
-      </label>
-      <label class="field-label">
-        <span>星级 (0-5)</span>
-        <input id="meta-rating" type="number" min="0" max="5" class="input" value="${Number(meta.rating || 0)}" />
-      </label>
     </div>
-    <label class="field-label">
-      <span>色调情绪 (colorMood)</span>
-      <select id="meta-color-mood" class="input">
-        ${COLOR_MOOD_PRESETS.map((c) => `<option value="${escapeHtml(c.id)}" ${(meta.colorMood || '') === c.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
-      </select>
-    </label>
-    <div class="field-label">
-      <span>所属集合 (collections)</span>
-      <div class="meta-collections-group">
-        ${(state.catalog?.collections || []).length
-          ? (state.catalog.collections || []).map((col) => {
-              const checked = (meta.collections || []).includes(col.id) ? 'checked' : '';
-              return `<label class="meta-col-chip"><input type="checkbox" class="meta-col-cb" value="${escapeHtml(col.id)}" ${checked} /><i class="col-dot" style="background:${escapeHtml(col.color || '#4cc9f0')}"></i><span>${escapeHtml(col.name)}</span></label>`;
-            }).join('')
-          : '<span class="card-sub">暂无虚拟集合，可在左侧边栏创建</span>'}
+    <div class="button-row">
+      <button id="btn-save-meta" class="btn btn-primary" ${apiClient.isWritable() && m.location !== 'local_blob' ? '' : 'disabled'}>保存属性</button>
+    </div>
+    <details id="pn-meta-extra" class="panel-section" ${state.metaExtraOpen ? 'open' : ''}>
+      <summary><span class="summary-label">归档、合集与规范重命名</span></summary>
+      <div class="panel-section-body">
+        <label class="field-label">
+          <span>标签 (逗号分隔)</span>
+          <input id="meta-tags" class="input" value="${escapeHtml((meta.styleTags || []).join(', '))}" />
+        </label>
+        <label class="field-label">
+          <span>关联脚本</span>
+          <input id="meta-script" class="input" value="${escapeHtml(meta.sourceScript || (m.inferredScripts || [])[0] || '')}" />
+        </label>
+        <label class="field-label">
+          <span>制作备注 / LookDev 建议</span>
+          <textarea id="meta-notes" class="textarea">${escapeHtml(meta.notes || '')}</textarea>
+        </label>
+        <div class="field-grid-2">
+          <label class="field-label">
+            <span>制作管线</span>
+            <select id="meta-source-pipeline" class="input">
+              ${SOURCE_PIPELINES.map((s) => `<option value="${s.id}" ${(meta.sourcePipeline || 'unknown') === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+            </select>
+          </label>
+          <label class="field-label">
+            <span>评分 (0-5)</span>
+            <input id="meta-rating" type="number" min="0" max="5" class="input" value="${Number(meta.rating || 0)}" />
+          </label>
+        </div>
+        <label class="field-label">
+          <span>色调情绪</span>
+          <select id="meta-color-mood" class="input">
+            ${COLOR_MOOD_PRESETS.map((c) => `<option value="${escapeHtml(c.id)}" ${(meta.colorMood || '') === c.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+          </select>
+        </label>
+        <div class="field-label">
+          <span>所属合集</span>
+          <div class="meta-collections-group">
+            ${(state.catalog?.collections || []).length
+              ? (state.catalog.collections || []).map((col) => {
+                  const checked = (meta.collections || []).includes(col.id) ? 'checked' : '';
+                  return `<label class="meta-col-chip"><input type="checkbox" class="meta-col-cb" value="${escapeHtml(col.id)}" ${checked} /><i class="col-dot" style="background:${escapeHtml(col.color || 'var(--accent)')}"></i><span>${escapeHtml(col.name)}</span></label>`;
+                }).join('')
+              : '<span class="card-sub">暂无资产合集，可在资产库左侧创建</span>'}
+          </div>
+        </div>
+        <label class="field-label">
+          <span>规范文件名 (canonicalName)</span>
+          <input id="meta-canonical" class="input" value="${escapeHtml(meta.canonicalName || m.namingAudit?.suggestedFilename || '')}" />
+        </label>
+        <div class="completeness-bar"><div class="completeness-fill" style="width:${m.completeness?.score ?? 0}%"></div></div>
+        <div class="completeness-label">资料完整度: ${m.completeness?.score ?? 0}%</div>
+        <div class="button-row">
+          <button id="btn-organize-rename" class="btn btn-sm" ${apiClient.isWritable() && m.location !== 'local_blob' ? '' : 'disabled'}>规范重命名 / 归档</button>
+        </div>
       </div>
-    </div>
-    <label class="field-label">
-      <span>逻辑规范名 (canonicalName)</span>
-      <input id="meta-canonical" class="input" value="${escapeHtml(meta.canonicalName || m.namingAudit?.suggestedFilename || '')}" />
-    </label>
-    <div class="completeness-bar"><div class="completeness-fill" style="width:${m.completeness?.score ?? 0}%"></div></div>
-    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">整理完整度: ${m.completeness?.score ?? 0}%</div>
-    <div style="display:flex;gap:8px;">
-      <button id="btn-save-meta" class="btn btn-primary" style="flex:1;" ${apiClient.isWritable() && m.location !== 'local_blob' ? '' : 'disabled'}>保存元数据</button>
-      <button id="btn-organize-rename" class="btn btn-sm" ${apiClient.isWritable() && m.location !== 'local_blob' ? '' : 'disabled'}>规范重命名/归档</button>
-    </div>
+    </details>
   `;
+  const metaExtraDetails = metaCard.querySelector('#pn-meta-extra');
+  metaExtraDetails?.addEventListener('toggle', () => { state.metaExtraOpen = metaExtraDetails.open; });
+
   metaCard.querySelector('#btn-save-meta').addEventListener('click', async () => {
     const selectedCols = Array.from(metaCard.querySelectorAll('.meta-col-cb:checked')).map((cb) => cb.value);
     const updated = {
@@ -2155,7 +2340,7 @@ function renderDrawer() {
     try {
       await apiClient.saveMeta(m.id, updated);
       m.meta = { ...m.meta, ...updated };
-      notify('已保存资产元数据到 preview/studio-meta.json');
+      notify('已保存资产属性到 preview/studio-meta.json');
       await reloadAll();
     } catch (err) {
       notify(`保存失败: ${err.message}`);
@@ -2179,7 +2364,7 @@ function renderDrawer() {
             targetKind: 'asset_refactor',
             prompt: `请将 ${m.repoPath} 重命名为 ${targetFilename} 并更新 Kotlin 引用。`,
           });
-          notify('已写入 canonicalName 并派发 Agent 迁移任务');
+          notify('已写入规范文件名并加入任务队列');
           await reloadAll();
         },
       });
@@ -2189,13 +2374,13 @@ function renderDrawer() {
   });
   body.appendChild(metaCard);
 
-  // Lineage Relations Card
+  // 4. Related Scripts & References Card
   if (Array.isArray(m.relations) && m.relations.length) {
     const relCard = document.createElement('div');
     relCard.className = 'panel-card';
     relCard.innerHTML = `
       <div class="panel-card-title">
-        <span>血缘关系</span>
+        <span>关联脚本与引用</span>
         <span class="mono-line">${m.relations.length}</span>
       </div>
       <div class="lineage-list">${m.relations
@@ -2219,6 +2404,7 @@ async function reloadInbox() {
     state.catalog.counts.inboxPending = state.inboxTasks.filter((t) => t.status === 'pending').length;
     renderRail();
   }
+  renderDrawerTabs();
 }
 
 function buildFallbackScenesDoc() {
@@ -2364,8 +2550,8 @@ function syncSceneCameraUi(camMode, subMode) {
     el.fpsFovVal.textContent = `${Math.round(sceneBuilder.fpsFov)}°`;
   }
   el.sceneHudInfo.textContent = isFps
-    ? '第一人称：WASD / 方向键移动 · 拖拽或双击锁定鼠标环视 · Shift 加速 · V 切回全局'
-    : '全局视角：左键旋转 · 右键平移 · 滚轮缩放 · 点击选中物体 (W/E/R 变换) · V 切第一人称';
+    ? 'WASD 移动 · 拖拽/双击环视 · Shift 加速 · V 切轨道视角'
+    : '左键旋转 · 右键平移 · 滚轮缩放 · 点击选中 · V 切第一人称';
 }
 
 function syncEngineItemBack(uid, updatedData) {
@@ -2439,7 +2625,7 @@ async function ensureScenesDocLoaded() {
 async function placeBundleInEnvironment(bundle) {
   const placeables = collectBundlePlaceables(bundle?.manifest, bundle?.referencedModel);
   if (!placeables.length) {
-    notify('该摆件包没有可放入环境的 GLB 模型或原语体块', true);
+    notify('该 XR 资产包没有可放入场景的 GLB 模型或白盒体块', true);
     return;
   }
   await ensureScenesDocLoaded();
@@ -2450,10 +2636,10 @@ async function placeBundleInEnvironment(bundle) {
   const models = state.catalog?.models || [];
   const centroid = placeableCentroid(placeables);
   const groupOffset = computeGroupPlacementOffset(sc.items?.length || 0, centroid);
-  const label = bundle?.manifest?.title || bundle?.bundleDir || '摆件包';
+  const label = bundle?.manifest?.title || bundle?.bundleDir || 'XR 资产包';
   const newItems = behaviorsToSceneItems(placeables, models, groupOffset, label);
   if (!newItems.length) {
-    notify('无法将摆件包模型映射到 catalog.models 的 assetId', true);
+    notify('无法将 XR 资产包模型映射到 catalog.models 的 assetId', true);
     return;
   }
   const sb = ensureSceneBuilder();
@@ -2467,12 +2653,12 @@ async function placeBundleInEnvironment(bundle) {
   state.sceneSelectedUid = lastUid;
   renderSceneOverlay();
   renderDrawer();
-  notify(`已将摆件包「${label}」的 ${newItems.length} 个元素放入当前环境`);
+  notify(`已将「${label}」的 ${newItems.length} 个元素放入当前场景`);
 }
 
 async function importBundleAsScene(bundle) {
   if (!bundle?.manifest) {
-    notify('摆件包 manifest 无效', true);
+    notify('XR 资产包 manifest 无效', true);
     return;
   }
   await ensureScenesDocLoaded();
@@ -2570,13 +2756,18 @@ function fitSelectedToTabletop(uid) {
 function renderSceneOverlay() {
   const body = el.sceneOverlayBody;
   if (!body) return;
-  el.sceneOverlayTree.querySelector('#sc-ov-tab-items')?.classList.toggle('btn-primary', state.sceneOverlayTab === 'items');
-  el.sceneOverlayTree.querySelector('#sc-ov-tab-vps')?.classList.toggle('btn-primary', state.sceneOverlayTab === 'vps');
-  body.style.display = state.sceneOverlayCollapsed ? 'none' : 'flex';
+  const isItems = state.sceneOverlayTab === 'items';
+  const itemsTab = el.sceneOverlayTree?.querySelector('#sc-ov-tab-items');
+  const vpsTab = el.sceneOverlayTree?.querySelector('#sc-ov-tab-vps');
+  itemsTab?.classList.toggle('active', isItems);
+  itemsTab?.setAttribute('aria-selected', isItems ? 'true' : 'false');
+  vpsTab?.classList.toggle('active', !isItems);
+  vpsTab?.setAttribute('aria-selected', isItems ? 'false' : 'true');
+  body.style.display = 'flex';
 
   const sc = getActiveScene();
   if (!sc) {
-    body.innerHTML = `<div class="card-sub">暂无环境</div>`;
+    body.innerHTML = `<div class="card-sub">暂无场景</div>`;
     return;
   }
 
@@ -2584,7 +2775,7 @@ function renderSceneOverlay() {
   if (state.sceneOverlayTab === 'vps') {
     const vps = sc.viewpoints || [];
     if (!vps.length) {
-      body.innerHTML = `<div class="card-sub">暂无视角书签</div>`;
+      body.innerHTML = `<div class="card-sub">暂无机位书签</div>`;
       return;
     }
     vps.forEach((vp) => {
@@ -2599,7 +2790,7 @@ function renderSceneOverlay() {
 
   const items = sc.items || [];
   if (!items.length) {
-    body.innerHTML = `<div class="card-sub">空环境 · 从右侧放入模型或体块</div>`;
+    body.innerHTML = `<div class="card-sub">空场景 · 从右侧添加到场景</div>`;
     return;
   }
   items.forEach((it) => {
@@ -2738,16 +2929,31 @@ function bindGlobalControls() {
     isoBtn.classList.toggle('btn-primary', next);
   });
 
-  const nodeTreeOverlay = document.querySelector('#viewer-canvas-host .node-tree-overlay');
   const nodeTreeBtn = document.getElementById('btn-toggle-node-tree');
-  const setNodeTreeOpen = (open) => {
-    state.nodeTreeOpen = open;
-    nodeTreeOverlay?.classList.toggle('open', open);
-    nodeTreeBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
-  };
-  setNodeTreeOpen(state.nodeTreeOpen);
-  nodeTreeBtn?.addEventListener('click', () => setNodeTreeOpen(!state.nodeTreeOpen));
-  document.getElementById('btn-close-node-tree')?.addEventListener('click', () => setNodeTreeOpen(false));
+  nodeTreeBtn?.addEventListener('click', () => {
+    state.viewerRailTab = state.viewerRailTab === 'tree' ? 'models' : 'tree';
+    renderViewerRail();
+  });
+  document.getElementById('btn-close-node-tree')?.addEventListener('click', () => {
+    state.viewerRailTab = 'models';
+    renderViewerRail();
+  });
+
+  document.getElementById('btn-viewer-back-gallery')?.addEventListener('click', () => setCenterMode('gallery'));
+  document.getElementById('btn-scene-back-gallery')?.addEventListener('click', () => setCenterMode('gallery'));
+  el.railVwTabModels?.addEventListener('click', () => {
+    state.viewerRailTab = 'models';
+    renderViewerRail();
+  });
+  el.railVwTabTree?.addEventListener('click', () => {
+    state.viewerRailTab = 'tree';
+    renderViewerRail();
+    renderNodeTree();
+  });
+  el.viewerModelFilter?.addEventListener('input', (e) => {
+    state.viewerModelFilter = e.target.value;
+    renderViewerRail();
+  });
 
   const workspaceEl = document.querySelector('.workspace');
   const drawerToggleBtn = document.getElementById('btn-toggle-drawer');
@@ -2758,6 +2964,20 @@ function bindGlobalControls() {
       viewer?.resize();
       sceneBuilder?.resize();
     });
+  });
+
+  document.getElementById('emu-pill')?.addEventListener('click', () => {
+    if (workspaceEl?.classList.contains('drawer-collapsed')) {
+      workspaceEl.classList.remove('drawer-collapsed');
+      drawerToggleBtn?.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(() => {
+        viewer?.resize();
+        sceneBuilder?.resize();
+      });
+    }
+    state.drawerTab = 'pico';
+    renderDrawerTabs();
+    renderDrawer();
   });
 
   document.getElementById('btn-viewer-snap').addEventListener('click', async () => {
@@ -2979,9 +3199,9 @@ function bindGlobalControls() {
     state.sceneOverlayTab = 'vps';
     renderSceneOverlay();
   });
-  document.getElementById('sc-ov-collapse').addEventListener('click', (e) => {
+  document.getElementById('sc-ov-collapse')?.addEventListener('click', (e) => {
     state.sceneOverlayCollapsed = !state.sceneOverlayCollapsed;
-    e.target.textContent = state.sceneOverlayCollapsed ? '展开' : '收起';
+    e.currentTarget.textContent = state.sceneOverlayCollapsed ? '展开' : '收起';
     renderSceneOverlay();
   });
 }
@@ -3001,11 +3221,12 @@ async function init() {
     try {
       const st = await apiClient.emulatorStatus(EMU_DEVICE_DEFAULT);
       setEmuPillLabel(
-        st.adbOnline ? `PICO · ${st.device} 在线` : `PICO · ${st.device} 离线`,
+        st.adbOnline ? 'PICO 在线' : 'PICO 离线',
         st.adbOnline ? 'pass' : 'warn',
+        `设备 ${st.device} · ${st.adbOnline ? 'ADB 已连接' : 'ADB 未连接'}（点击打开真机面板）`,
       );
     } catch (_) {
-      setEmuPillLabel('PICO · 未连接', 'warn');
+      setEmuPillLabel('PICO 未连接', 'warn', '点击打开真机调试面板');
     }
   }
   apiClient.startPolling(() => {

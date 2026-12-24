@@ -14,12 +14,20 @@ function icon(name, cls = '') {
 }
 
 export const PROMPT_TEMPLATES = [
-  { id: 'script_edit', label: '1. 修改 Python 生成脚本' },
-  { id: 'ai_3d_gen', label: '2. AI 3D 生成 / 重生成' },
-  { id: 'xr_manifest', label: '3. 调整 XR 积木与 Manifest' },
-  { id: 'pico_verify', label: '4. PICO 模拟器渲染核验' },
-  { id: 'asset_refactor', label: '5. 规范命名与 Kotlin 引用迁移' },
+  { id: 'script_edit', label: '1. 修改生成脚本' },
+  { id: 'ai_3d_gen', label: '2. AI 3D 重新生成' },
+  { id: 'xr_manifest', label: '3. 调整 XR 组件与 Manifest' },
+  { id: 'pico_verify', label: '4. PICO 真机效果核验' },
+  { id: 'asset_refactor', label: '5. 规范重命名与代码引用' },
 ];
+
+const TASK_STATUS_LABELS = {
+  all: '全部',
+  pending: '待处理',
+  in_progress: '进行中',
+  done: '已完成',
+  dismissed: '已忽略',
+};
 
 export function composeAgentPrompt({
   templateId,
@@ -84,10 +92,10 @@ export function composeAgentPrompt({
       ? Object.entries(draftManifest.enabled || {}).filter(([, v]) => v).map(([k]) => k).join(', ')
       : 'xr.model.glb, xr.portal.flip';
   return [
-      `请更新 XR 摆件包契约 \`@${bundlePath}\`（遵循 \`ArtifactManifestCodec.kt\` 与 \`diorama/xrkit/*.kt\`）：`,
+      `请更新 XR 资产包配置 \`@${bundlePath}\`（遵循 \`ArtifactManifestCodec.kt\` 与 \`diorama/xrkit/*.kt\`）：`,
       '',
       `- Style: \`${draftManifest?.style || 'PORTAL_DIORAMA'}\``,
-      `- 启用积木: \`${enabledBehaviors}\``,
+      `- 启用组件: \`${enabledBehaviors}\``,
       `- 关联模型: \`@${assetPath}\``,
       selBlock,
       '',
@@ -160,31 +168,36 @@ export function renderAgentBridgePanel(container, state) {
   container.innerHTML = '';
 
   // 1. Prompt Composer Card
+  const targetLabel = activeModel?.meta?.displayName || activeModel?.name || activeBundle?.manifest?.title || activeBundle?.bundleDir || '未选择特定资产';
   const composer = document.createElement('div');
   composer.className = 'panel-card';
   composer.innerHTML = `
     <div class="panel-card-title">
-      <span>Prompt 组装</span>
-      <button id="btn-snap-now" class="btn btn-sm" ${apiClient.isWritable() && activeModel ? '' : 'disabled'}>${icon('image')}截取 3D 视角</button>
+      <span>派发修改任务</span>
+      <button id="btn-snap-now" class="btn btn-sm" ${apiClient.isWritable() && activeModel ? '' : 'disabled'}>${icon('image')}截取当前画面</button>
+    </div>
+    <div class="audit-row">
+      <span class="muted">目标资产</span>
+      <span class="mono-line">${escapeHtml(targetLabel)}</span>
     </div>
     <label class="field-label">
-      <span>协作场景模板</span>
+      <span>任务类型</span>
       <select id="agent-tpl-select" class="select">
         ${PROMPT_TEMPLATES.map((t) => `<option value="${t.id}" ${t.id === templateId ? 'selected' : ''}>${t.label}</option>`).join('')}
       </select>
     </label>
     ${selection
       ? `<div class="audit-row"><span>已拾取节点: <code>${escapeHtml(selection.nodeName)}</code></span><span class="mono-line">[${selection.localPoint.join(', ')}]</span></div>`
-      : `<div class="card-sub">提示：在 3D 视口开启「3D 拾取」或按住 <b>Shift+点击</b> 模型表面，可注入精确节点与坐标。</div>`}
-    ${snapshotPath ? `<div class="audit-row"><span>已附着快照</span><span class="mono-line">${escapeHtml(snapshotPath)}</span></div>` : ''}
+      : `<div class="card-sub">提示：在 3D 视口开启「坐标拾取」或按住 <b>Shift+点击</b> 模型表面，可自动附带节点名与坐标。</div>`}
+    ${snapshotPath ? `<div class="audit-row"><span>已附带截屏</span><span class="mono-line">${escapeHtml(snapshotPath)}</span></div>` : ''}
     <label class="field-label">
-      <span>补充修改意图</span>
-      <textarea id="agent-notes-input" class="textarea" placeholder="描述你想让 Agent 调整的造型、材质、尺度或交互行为...">${escapeHtml(userNotes || '')}</textarea>
+      <span>修改要求</span>
+      <textarea id="agent-notes-input" class="textarea" placeholder="例如：把电视机外壳改成磨砂绿，整体高度缩小 20%，底部对齐原点">${escapeHtml(userNotes || '')}</textarea>
     </label>
     <pre id="agent-prompt-preview" class="code-block"></pre>
     <div class="agent-cta-row">
-      <button id="btn-copy-prompt" class="btn btn-primary">复制富上下文 Prompt</button>
-      <button id="btn-submit-inbox" class="btn btn-amber" ${apiClient.isWritable() ? '' : 'disabled'}>投递到 Inbox</button>
+      <button id="btn-submit-inbox" class="btn btn-primary" ${apiClient.isWritable() ? '' : 'disabled'}>加入任务队列</button>
+      <button id="btn-copy-prompt" class="btn">复制指令</button>
     </div>
   `;
   composer.querySelector('#agent-prompt-preview').textContent = promptText;
@@ -203,7 +216,7 @@ export function renderAgentBridgePanel(container, state) {
       draftManifest,
     });
     await navigator.clipboard.writeText(latest);
-    notify('已复制 Agent Prompt 到剪贴板');
+    notify('已复制指令到剪贴板');
   });
   composer.querySelector('#btn-submit-inbox').addEventListener('click', () => {
     const latest = composeAgentPrompt({
@@ -227,19 +240,15 @@ export function renderAgentBridgePanel(container, state) {
   });
   container.appendChild(composer);
 
-  // 2. Agent Inbox Queue
+  // 2. Agent Task Queue
   const inboxCard = document.createElement('div');
   inboxCard.className = 'panel-card';
   const filteredTasks = (inboxTasks || []).filter((t) => inboxFilter === 'all' || t.status === inboxFilter);
   inboxCard.innerHTML = `
     <div class="panel-card-title">
-      <span>任务收件箱 (${filteredTasks.length})</span>
+      <span>任务队列 (${filteredTasks.length})</span>
       <select id="inbox-filter-select" class="select select-inline">
-        <option value="all" ${inboxFilter === 'all' ? 'selected' : ''}>全部</option>
-        <option value="pending" ${inboxFilter === 'pending' ? 'selected' : ''}>pending</option>
-        <option value="in_progress" ${inboxFilter === 'in_progress' ? 'selected' : ''}>in_progress</option>
-        <option value="done" ${inboxFilter === 'done' ? 'selected' : ''}>done</option>
-        <option value="dismissed" ${inboxFilter === 'dismissed' ? 'selected' : ''}>dismissed</option>
+        ${Object.entries(TASK_STATUS_LABELS).map(([k, lbl]) => `<option value="${k}" ${inboxFilter === k ? 'selected' : ''}>${lbl}</option>`).join('')}
       </select>
     </div>
     <div id="inbox-list" class="task-list"></div>
@@ -250,22 +259,23 @@ export function renderAgentBridgePanel(container, state) {
   if (!filteredTasks.length) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
-    empty.textContent = '暂无任务记录。组装 Prompt 后点击「投递到 Inbox」即可派单给任意 Agent 会话。';
+    empty.textContent = '暂无任务记录。填写修改要求后点击「加入任务队列」，即可派发给 AI 助手处理。';
     listEl.appendChild(empty);
   } else {
     filteredTasks.forEach((task) => {
       const item = document.createElement('div');
       item.className = 'task-item';
       const badgeCls = task.status === 'done' ? 'pill-pass' : task.status === 'pending' ? 'pill-warn' : 'pill-info';
+      const statusText = TASK_STATUS_LABELS[task.status] || task.status;
       item.innerHTML = `
         <div class="card-top">
           <span class="mono-line">${escapeHtml(task.id)}</span>
-          <span class="pill ${badgeCls}">${escapeHtml(task.status)}</span>
+          <span class="pill ${badgeCls}">${escapeHtml(statusText)}</span>
         </div>
         <div class="mono-line">${escapeHtml(task.targetAssetId || '(全局任务)')}</div>
         <div class="card-sub task-prompt">${escapeHtml(task.prompt)}</div>
         <div class="button-row">
-          <button class="btn btn-sm" data-claim>复制领单指令</button>
+          <button class="btn btn-sm" data-claim>复制执行指令</button>
           ${task.targetAssetId ? `<button class="btn btn-sm" data-reload>定位资产</button>` : ''}
           ${task.status !== 'done' && apiClient.isWritable() ? `<button class="btn btn-sm btn-primary" data-done>标记完成</button>` : ''}
           ${task.status !== 'dismissed' && apiClient.isWritable() ? `<button class="btn btn-sm" data-dismiss>忽略</button>` : ''}
@@ -274,7 +284,7 @@ export function renderAgentBridgePanel(container, state) {
       item.querySelector('[data-claim]').addEventListener('click', async () => {
         const claimCmd = `请读取 preview/agent-inbox.json 中任务 ${task.id} 并执行修改，完成后回写 status=done 与 resolutionNote。`;
         await navigator.clipboard.writeText(claimCmd);
-        notify(`已复制领单指令：${task.id}`);
+        notify(`已复制执行指令：${task.id}`);
       });
       const reloadBtn = item.querySelector('[data-reload]');
       if (reloadBtn) reloadBtn.addEventListener('click', () => onReloadTaskAsset(task.targetAssetId));

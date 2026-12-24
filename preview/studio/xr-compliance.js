@@ -24,26 +24,26 @@ export function evaluateXrCompliance(metrics) {
   if (sizeMB <= 4.0) {
     checks.push({
       key: 'size',
-      label: '文件体积预算',
+      label: '文件体积 (≤ 4 MB)',
       status: 'pass',
       value: `${sizeMB.toFixed(2)} MB`,
-      detail: '符合单摆件 ≤ 4.0 MB 轻量化标准',
+      detail: '符合单资产 ≤ 4.0 MB 预算',
     });
   } else if (sizeMB <= 6.0) {
     checks.push({
       key: 'size',
-      label: '文件体积预算',
+      label: '文件体积 (≤ 4 MB)',
       status: 'warn',
       value: `${sizeMB.toFixed(2)} MB`,
-      detail: '处于 4.0–6.0 MB 警戒区，建议检查贴图分辨率',
+      detail: '处于 4.0–6.0 MB 告警区，建议压缩贴图',
     });
   } else {
     checks.push({
       key: 'size',
-      label: '文件体积预算',
+      label: '文件体积 (≤ 4 MB)',
       status: 'fail',
       value: `${sizeMB.toFixed(2)} MB`,
-      detail: '超过 6.0 MB 上限，建议压缩贴图或精简网格后再入包',
+      detail: '超过 6.0 MB 上限，建议压缩贴图或减面后导出',
     });
   }
 
@@ -53,10 +53,10 @@ export function evaluateXrCompliance(metrics) {
   if (trianglesCount <= passTri) {
     checks.push({
       key: 'tris',
-      label: isModularKit ? '模块件面数 (≤4k)' : '主摆件面数 (≤15k)',
+      label: isModularKit ? '三角面数预算 (≤ 4k)' : '三角面数预算 (≤ 15k)',
       status: 'pass',
       value: `${Math.round(trianglesCount).toLocaleString()} tris`,
-      detail: `在 ${passTri.toLocaleString()} 面流畅渲染预算内`,
+      detail: `位于 ${passTri.toLocaleString()} 面流畅渲染预算内`,
     });
   } else if (trianglesCount <= warnTri) {
     checks.push({
@@ -64,7 +64,7 @@ export function evaluateXrCompliance(metrics) {
       label: '三角面数预算',
       status: 'warn',
       value: `${Math.round(trianglesCount).toLocaleString()} tris`,
-      detail: `高于推荐 ${passTri.toLocaleString()} 面，注意模拟器多灯开销`,
+      detail: `高于推荐 ${passTri.toLocaleString()} 面，注意多光源开销`,
     });
   } else {
     checks.push({
@@ -72,19 +72,19 @@ export function evaluateXrCompliance(metrics) {
       label: '三角面数预算',
       status: 'fail',
       value: `${Math.round(trianglesCount).toLocaleString()} tris`,
-      detail: `超出 ${warnTri.toLocaleString()} 面阈值，建议做 Decimate 减面`,
+      detail: `超出 ${warnTri.toLocaleString()} 面阈值，建议减面 (Decimate)`,
     });
   }
 
   // 3. Texture Format (WebP block)
   checks.push({
     key: 'texture',
-    label: '贴图格式兼容',
+    label: '贴图格式 (禁 WebP)',
     status: hasWebP ? 'fail' : 'pass',
     value: hasWebP ? '含 WebP' : 'PNG / JPEG / 纯色',
     detail: hasWebP
-      ? '检测到 image/webp，PICO / Filament 部分版本可能解码异常，建议转为 PNG'
-      : '无 WebP 风险贴图',
+      ? '检测到 image/webp，PICO / Filament 部分版本解码异常，请转为 PNG'
+      : '无 WebP 贴图风险',
   });
 
   // 4. Pivot & Floor Alignment
@@ -95,19 +95,19 @@ export function evaluateXrCompliance(metrics) {
   let pivotDetail = '';
   let pivotStatus = 'pass';
   if (Math.abs(minY) <= Math.max(0.015, spanY * 0.06)) {
-    pivotDetail = `底面贴地对齐 (min.y=${minY.toFixed(3)}m)`;
+    pivotDetail = `底面贴地 (min.y=${minY.toFixed(3)}m)`;
   } else if (Math.abs(midY) <= Math.max(0.02, spanY * 0.08)) {
-    pivotDetail = `几何居中 Pivot (center.y=${midY.toFixed(3)}m)`;
+    pivotDetail = `中心对齐 (center.y=${midY.toFixed(3)}m)`;
   } else if (Math.abs(maxY) <= 0.015) {
     pivotStatus = 'warn';
-    pivotDetail = `顶面对齐 (max.y=${maxY.toFixed(3)}m)，注意摆件悬浮高度`;
+    pivotDetail = `顶面对齐 (max.y=${maxY.toFixed(3)}m)，注意摆放高度`;
   } else {
     pivotStatus = 'warn';
-    pivotDetail = `Pivot 偏离地面/中心 (min.y=${minY.toFixed(3)}m)，建议使用 posZ/posY 微调`;
+    pivotDetail = `轴心点 (Pivot) 偏离地面或中心 (min.y=${minY.toFixed(3)}m)`;
   }
   checks.push({
     key: 'pivot',
-    label: '轴心点 Pivot 对齐',
+    label: '轴心点 (Pivot)',
     status: pivotStatus,
     value: `minY ${minY.toFixed(3)}m`,
     detail: pivotDetail,
@@ -116,12 +116,12 @@ export function evaluateXrCompliance(metrics) {
   // 5. Material Hint (Unlit / DoubleSided)
   checks.push({
     key: 'material',
-    label: '材质管线特征',
+    label: '材质着色 (Shader)',
     status: 'pass',
-    value: hasUnlit ? 'KHR_materials_unlit' : 'Standard PBR',
+    value: hasUnlit ? 'Unlit' : 'Standard PBR',
     detail: hasDoubleSided
-      ? '包含 doubleSided 双面材质，适合薄片雪枝/叶片'
-      : '常规单面裁剪，渲染开销友好',
+      ? '含双面材质 (doubleSided)，适合叶片等薄片网格'
+      : '单面剔除，渲染开销友好',
   });
 
   // 6. Recommended Portal Cavity Bounds (0.30 x 0.24 x 0.30 m safe cavity)
@@ -139,12 +139,12 @@ export function evaluateXrCompliance(metrics) {
   const nativeFitsPortal = sx <= 0.36 && sy <= 0.34 && sz <= 0.36 && maxSpan >= 0.03;
   checks.push({
     key: 'scale',
-    label: '原生米制尺度适配',
+    label: '米制尺寸 (Bounds)',
     status: nativeFitsPortal ? 'pass' : 'warn',
     value: `${sx.toFixed(2)}×${sy.toFixed(2)}×${sz.toFixed(2)}m`,
     detail: nativeFitsPortal
-      ? '原生尺寸可直接放入 0.36m 传送门'
-      : `将由 GlbModelBehavior 按 bounds(${recommendedBounds.boundsX}, ${recommendedBounds.boundsY}, ${recommendedBounds.boundsZ}) 自动缩放`,
+      ? '原生尺寸可放入 Portal 空间 (0.36m)'
+      : `运行时将按 bounds(${recommendedBounds.boundsX}, ${recommendedBounds.boundsY}, ${recommendedBounds.boundsZ}) 自动缩放`,
   });
 
   const overall = checks.some((c) => c.status === 'fail')

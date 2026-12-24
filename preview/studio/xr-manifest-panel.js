@@ -29,7 +29,7 @@ export const XR_BEHAVIOR_CATALOG = [
   {
     type: 'xr.prim.block',
     defaultId: 'prim_block',
-    title: 'xr.prim.block · 原生几何原语',
+    title: 'xr.prim.block · 白盒体块',
     knobs: [
       {
         key: 'primitiveType',
@@ -491,24 +491,24 @@ export function renderXrManifestPanel(container, state) {
   metaCard.className = 'panel-card';
   metaCard.innerHTML = `
     <div class="panel-card-title">
-      <span>摆件包契约 (ArtifactManifest)</span>
-      ${compliance ? `<button id="btn-fill-bounds" class="btn btn-sm">填入推荐包围盒</button>` : ''}
+      <span>XR 资产包配置 (Manifest)</span>
+      ${compliance ? `<button id="btn-fill-bounds" class="btn btn-sm">自动填入推荐尺寸</button>` : ''}
     </div>
     <label class="field-label">
-      <span>Bundle 目录名 (app/src/main/assets/artifacts/&lt;id&gt;)</span>
+      <span>目录名 (app/src/main/assets/artifacts/&lt;id&gt;)</span>
       <input id="xr-bundle-dir" class="input" value="${escapeHtml(draft.bundleDir)}" />
     </label>
     <label class="field-label">
-      <span>Manifest ID</span>
+      <span>资产包 ID</span>
       <input id="xr-id" class="input" value="${escapeHtml(draft.id)}" />
     </label>
     <label class="field-label">
       <span>展示标题</span>
       <input id="xr-title" class="input" value="${escapeHtml(draft.title)}" />
     </label>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <div class="field-grid-2">
       <label class="field-label">
-        <span>呈现形态 (style)</span>
+        <span>展示形态 (style)</span>
         <select id="xr-style" class="select">
           <option value="PORTAL_DIORAMA" ${draft.style === 'PORTAL_DIORAMA' ? 'selected' : ''}>PORTAL_DIORAMA</option>
           <option value="STANDALONE_MODEL" ${draft.style === 'STANDALONE_MODEL' ? 'selected' : ''}>STANDALONE_MODEL</option>
@@ -562,7 +562,7 @@ export function renderXrManifestPanel(container, state) {
   // 3. 7 XrBehavior Blocks
   const behCard = document.createElement('div');
   behCard.className = 'panel-card';
-  behCard.innerHTML = `<div class="panel-card-title"><span>XrBehaviorRegistry 积木 (${XR_BEHAVIOR_CATALOG.length})</span></div>`;
+  behCard.innerHTML = `<div class="panel-card-title"><span>交互组件 (Behaviors · ${XR_BEHAVIOR_CATALOG.length})</span></div>`;
 
   XR_BEHAVIOR_CATALOG.forEach((spec) => {
     const isOn = !!draft.enabled[spec.type];
@@ -644,20 +644,20 @@ export function renderXrManifestPanel(container, state) {
   outCard.className = 'panel-card';
   outCard.innerHTML = `
     <div class="panel-card-title">
-      <span>XR 引用代码输出</span>
+      <span>代码预览与写入</span>
       <div class="mode-switch">
         <button class="mode-btn ${codeTab === 'manifest' ? 'active' : ''}" data-ctab="manifest">manifest.json</button>
-        <button class="mode-btn ${codeTab === 'kotlin' ? 'active' : ''}" data-ctab="kotlin">PropSpec</button>
+        <button class="mode-btn ${codeTab === 'kotlin' ? 'active' : ''}" data-ctab="kotlin">Kotlin</button>
         <button class="mode-btn ${codeTab === 'uri' ? 'active' : ''}" data-ctab="uri">URI</button>
       </div>
     </div>
     <pre id="xr-code-preview" class="code-block"></pre>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;">
-      <button id="btn-copy-xr-code" class="btn btn-primary" style="flex:1;">复制当前引用代码</button>
-      <button id="btn-sync-manifest" class="btn btn-amber" ${apiClient.isWritable() ? '' : 'disabled'}>写入 App Bundle</button>
+    <div class="agent-cta-row">
+      <button id="btn-copy-xr-code" class="btn btn-primary">复制代码</button>
+      <button id="btn-sync-manifest" class="btn btn-amber" ${apiClient.isWritable() ? '' : 'disabled'}>写入 App 资产包</button>
     </div>
     ${activeModel && activeModel.location === 'preview_only'
-      ? `<button id="btn-promote-glb" class="btn" ${apiClient.isWritable() ? '' : 'disabled'}>同步此预览 .glb 到 app/assets/models/</button>`
+      ? `<button id="btn-promote-glb" class="btn" ${apiClient.isWritable() ? '' : 'disabled'}>同步 .glb 到 App</button>`
       : ''}
   `;
   outCard.querySelector('#xr-code-preview').textContent = codePreview;

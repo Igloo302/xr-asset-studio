@@ -1,18 +1,18 @@
 // Unified XR Asset Taxonomy, Naming Rules, Stages & Presets (mirrors tools/asset_taxonomy.py)
 
 export const ASSET_TYPE_SPECS = {
-  diorama: { label: '微缩场景包', short: 'Diorama', prefix: 'dio_', targetDir: 'preview/assets/diorama', color: '#4cc9f0' },
-  hero_prop: { label: '主体摆件', short: 'Prop', prefix: 'prop_', targetDir: 'preview/assets/props', color: '#43d9a2' },
-  modular_kit: { label: '模块拆分件', short: 'Kit', prefix: 'kit_', targetDir: 'preview/assets/kits', color: '#a78bfa' },
-  character: { label: '角色生物', short: 'Char', prefix: 'chr_', targetDir: 'preview/assets/characters', color: '#f472b6' },
-  environment: { label: '环境底台', short: 'Env', prefix: 'env_', targetDir: 'preview/assets/environments', color: '#38bdf8' },
-  fx_shader: { label: '特效着色器', short: 'VFX', prefix: 'vfx_', targetDir: 'preview', color: '#fb923c' },
-  audio: { label: '空间音频', short: 'Audio', prefix: 'sfx_', targetDir: 'app/src/main/assets/artifacts', color: '#facc15' },
-  lighting_ibl: { label: '光照 IBL', short: 'IBL', prefix: 'ibl_', targetDir: 'app/src/main/assets/ibl', color: '#fde047' },
-  concept: { label: '2D 概念图', short: 'Ref', prefix: 'ref_', targetDir: 'docs/concepts', color: '#c084fc' },
-  screenshot: { label: '渲染验证图', short: 'Shot', prefix: 'shot_', targetDir: 'screenshots', color: '#60a5fa' },
-  generator: { label: '程序化脚本', short: 'Gen', prefix: 'gen_', targetDir: 'tools', color: '#34d399' },
-  bundle: { label: 'App 摆件包', short: 'Bundle', prefix: 'bundle_', targetDir: 'app/src/main/assets/artifacts', color: '#f5b841' },
+  diorama: { label: 'Diorama 场景', short: 'Diorama', prefix: 'dio_', targetDir: 'preview/assets/diorama', color: '#4cc9f0' },
+  hero_prop: { label: 'Prop 道具', short: 'Prop', prefix: 'prop_', targetDir: 'preview/assets/props', color: '#43d9a2' },
+  modular_kit: { label: 'Kit 模块件', short: 'Kit', prefix: 'kit_', targetDir: 'preview/assets/kits', color: '#a78bfa' },
+  character: { label: 'Character 角色', short: 'Char', prefix: 'chr_', targetDir: 'preview/assets/characters', color: '#f472b6' },
+  environment: { label: 'Env 环境', short: 'Env', prefix: 'env_', targetDir: 'preview/assets/environments', color: '#38bdf8' },
+  fx_shader: { label: 'Shader/VFX', short: 'VFX', prefix: 'vfx_', targetDir: 'preview', color: '#fb923c' },
+  audio: { label: 'Audio 音频', short: 'Audio', prefix: 'sfx_', targetDir: 'app/src/main/assets/artifacts', color: '#facc15' },
+  lighting_ibl: { label: 'IBL 光照', short: 'IBL', prefix: 'ibl_', targetDir: 'app/src/main/assets/ibl', color: '#fde047' },
+  concept: { label: 'Ref 参考图', short: 'Ref', prefix: 'ref_', targetDir: 'docs/concepts', color: '#c084fc' },
+  screenshot: { label: 'Shot 实拍图', short: 'Shot', prefix: 'shot_', targetDir: 'screenshots', color: '#60a5fa' },
+  generator: { label: 'Gen 脚本', short: 'Gen', prefix: 'gen_', targetDir: 'tools', color: '#34d399' },
+  bundle: { label: 'Bundle 资产包', short: 'Bundle', prefix: 'bundle_', targetDir: 'app/src/main/assets/artifacts', color: '#f5b841' },
 };
 
 export const PIPELINE_STAGES = [

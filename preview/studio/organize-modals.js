@@ -99,15 +99,15 @@ export function openOrganizeImpactModal(modalEl, impacts, { onConfirmApply, onUs
         </div>
         <div class="studio-modal-body">${rowsHtml}</div>
         <div class="studio-modal-footer">
-          <button class="btn-ghost" data-action="close">取消</button>
+          <button class="btn btn-ghost" data-action="close">取消</button>
           ${
             hasLocked
-              ? `<button class="btn-secondary" data-action="canonical-inbox">写入 canonicalName + 派发迁移任务 (${lockedImpacts.length})</button>`
+              ? `<button class="btn" data-action="canonical-inbox">写入规范名并派发迁移任务 (${lockedImpacts.length})</button>`
               : ''
           }
           ${
             canMoveAny
-              ? `<button class="btn-primary" data-action="confirm-apply">${escapeHtml(applyLabel)}</button>`
+              ? `<button class="btn btn-primary" data-action="confirm-apply">${escapeHtml(applyLabel)}</button>`
               : ''
           }
         </div>
@@ -154,16 +154,16 @@ export function openCollectionsModal(modalEl, collections, { onSave, onClose }) 
       <div class="studio-modal-backdrop">
         <div class="studio-modal-card">
           <div class="studio-modal-header">
-            <h3>管理虚拟集合 (Collections)</h3>
+            <h3>管理资产合集</h3>
             <button class="btn-icon" data-action="close" aria-label="关闭"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           </div>
           <div class="studio-modal-body">
-            <div class="col-edit-list">${listHtml || '<div class="muted">暂无虚拟集合</div>'}</div>
-            <button class="btn-secondary" data-action="add-col" style="margin-top:10px;">+ 新增集合</button>
+            <div class="col-edit-list">${listHtml || '<div class="muted">暂无资产合集</div>'}</div>
+            <button class="btn" data-action="add-col" style="margin-top:10px;">+ 新增合集</button>
           </div>
           <div class="studio-modal-footer">
-            <button class="btn-ghost" data-action="close">取消</button>
-            <button class="btn-primary" data-action="save-cols">保存集合</button>
+            <button class="btn btn-ghost" data-action="close">取消</button>
+            <button class="btn btn-primary" data-action="save-cols">保存合集</button>
           </div>
         </div>
       </div>
